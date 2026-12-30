@@ -1,0 +1,123 @@
+[
+  {
+    "name": "a grid, repeated",
+    "structure": {"v": 1, "sections": [
+      {"id": "a", "name": "", "kind": "verse", "repeat": 2, "lyrics": [],
+       "chords": [["G", "", "", ""], ["D", "", "", ""], ["Em", "", "C", ""], ["", "", "", ""], ["G", "", "", ""]]}
+    ]},
+    "content": "[Verse x2]\n| [ch]G[/ch] | [ch]D[/ch] | [ch]Em[/ch] [ch]C[/ch] | % |\n| [ch]G[/ch] |"
+  },
+  {
+    "name": "chords over lyrics",
+    "structure": {"v": 1, "sections": [
+      {"id": "c1", "name": "Chorus", "kind": "chorus", "repeat": 1, "chords": [["C", "", "", ""]],
+       "lyrics": [
+         {"text": "Hold on to the night", "chords": [{"at": 0, "chord": "C"}, {"at": 8, "chord": "G"}, {"at": 15, "chord": "Am"}]},
+         {"text": "", "chords": []},
+         {"text": "and let it go", "chords": []}
+       ]}
+    ]},
+    "content": "[Chorus]\n[ch]C[/ch]       [ch]G[/ch]      [ch]Am[/ch]\nHold on to the night\n\nand let it go"
+  },
+  {
+    "name": "a repeat of another section, notes, chords pushed apart",
+    "structure": {"v": 1, "sections": [
+      {"id": "v", "name": "Verse 1", "kind": "verse", "repeat": 1, "chords": [["A", "", "", ""]], "notes": "quiet,\n  fingerpicked",
+       "lyrics": [{"text": "ab", "chords": [{"at": 0, "chord": "Am7"}, {"at": 1, "chord": "D"}]}]},
+      {"id": "v2", "name": "Verse 2", "kind": "verse", "repeat": 1, "chords": [], "lyrics": [], "of": "v"}
+    ]},
+    "content": "[Verse 1]\n(quiet, fingerpicked)\n[ch]Am7[/ch] [ch]D[/ch]\nab\n\n[Verse 2]\n[ch]Am7[/ch] [ch]D[/ch]\nab"
+  },
+  {
+    "name": "words without chords under a grid; an empty section",
+    "structure": {"v": 1, "sections": [
+      {"id": "b", "name": "", "kind": "bridge", "repeat": 1, "chords": [["F", "", "G", ""]],
+       "lyrics": [{"text": "  ", "chords": []}, {"text": "oh oh", "chords": []}]},
+      {"id": "o", "name": "Outro", "kind": "outro", "repeat": 1, "chords": [], "lyrics": []}
+    ]},
+    "content": "[Bridge]\n| [ch]F[/ch] [ch]G[/ch] |\n\noh oh\n\n[Outro]"
+  },
+  {
+    "name": "six-eight bars and a chord after the words",
+    "structure": {"v": 1, "sections": [
+      {"id": "i", "name": "Intro", "kind": "intro", "repeat": 1, "lyrics": [],
+       "chords": [["Am", "", "", "F", "", ""], ["C", "", "", "", "", "G/B"]]},
+      {"id": "s", "name": "Solo", "kind": "solo", "repeat": 1, "chords": [],
+       "lyrics": [{"text": "la", "chords": [{"at": 4, "chord": "E7"}]}]}
+    ]},
+    "content": "[Intro]\n| [ch]Am[/ch] [ch]F[/ch] | [ch]C[/ch] [ch]G/B[/ch] |\n\n[Solo]\n    [ch]E7[/ch]\nla"
+  },
+  {
+    "name": "a riff under the chords: open strings, a chord, a fret it works out, a two-digit fret",
+    "structure": {"v": 1, "sections": [
+      {"id": "r", "name": "Intro", "kind": "intro", "repeat": 1, "lyrics": [], "chords": [["Em", "", "", ""], ["G", "", "", ""]],
+       "riff": {"inst": "guitar", "tuning": [40, 45, 50, 55, 59, 64], "capo": 0, "cells": 4, "den": 4, "bars": 2, "notes": [
+         {"start": 0, "dur": 6, "midi": 40, "vel": 100, "string": 6, "fret": 0},
+         {"start": 6, "dur": 6, "midi": 43, "vel": 90, "string": 6, "fret": 3},
+         {"start": 12, "dur": 12, "midi": 45, "vel": 90, "string": 5, "fret": 0},
+         {"start": 24, "dur": 6, "midi": 52, "vel": 80, "string": 4, "fret": 2},
+         {"start": 31, "dur": 5, "midi": 50, "vel": 80, "string": 4, "fret": 0},
+         {"start": 48, "dur": 24, "midi": 43, "vel": 110, "string": 6, "fret": 3},
+         {"start": 48, "dur": 24, "midi": 47, "vel": 100, "string": 5, "fret": 2},
+         {"start": 48, "dur": 24, "midi": 55, "vel": 100, "string": 3, "fret": 0},
+         {"start": 72, "dur": 6, "midi": 52, "vel": 70},
+         {"start": 93, "dur": 3, "midi": 76, "vel": 90, "string": 1, "fret": 12}
+       ]}}
+    ]},
+    "content": "[Intro]\n| [ch]Em[/ch] | [ch]G[/ch] |\n\n[tab]\ne|----------------|--------------12|\nB|----------------|----------------|\nG|----------------|0---------------|\nD|--------2-0-----|--------2-------|\nA|----0-----------|2---------------|\nE|0-3-------------|3---------------|\n[/tab]"
+  },
+  {
+    "name": "drop D under a capo, in six-eight, words then a riff of five bars (two systems)",
+    "structure": {"v": 1, "sections": [
+      {"id": "v", "name": "", "kind": "verse", "repeat": 2, "chords": [], "lyrics": [{"text": "heavy as lead", "chords": []}],
+       "riff": {"inst": "guitar", "tuning": [38, 45, 50, 55, 59, 64], "capo": 2, "cells": 6, "den": 8, "bars": 5, "notes": [
+         {"start": 0, "dur": 12, "midi": 40, "vel": 120, "string": 6, "fret": 0},
+         {"start": 0, "dur": 12, "midi": 47, "vel": 120, "string": 5, "fret": 0},
+         {"start": 0, "dur": 12, "midi": 52, "vel": 120, "string": 4, "fret": 0},
+         {"start": 36, "dur": 6, "midi": 43, "vel": 90, "string": 6, "fret": 3},
+         {"start": 288, "dur": 12, "midi": 45, "vel": 100, "string": 6, "fret": 5}
+       ]}}
+    ]},
+    "content": "[Verse x2]\nheavy as lead\n\n[tab]\nE|------------|------------|------------|------------|\nB|------------|------------|------------|------------|\nG|------------|------------|------------|------------|\nD|0-----------|------------|------------|------------|\nA|0-----------|------------|------------|------------|\nD|0-----3-----|------------|------------|------------|\n\nE|------------|\nB|------------|\nG|------------|\nD|------------|\nA|------------|\nD|5-----------|\n[/tab]"
+  },
+  {
+    "name": "a bass riff, played again by a repeat of its section",
+    "structure": {"v": 1, "sections": [
+      {"id": "c", "name": "Chorus", "kind": "chorus", "repeat": 1, "lyrics": [], "chords": [["A", "", "", ""]],
+       "riff": {"inst": "bass", "tuning": [28, 33, 38, 43], "capo": 0, "cells": 4, "den": 4, "bars": 1, "notes": [
+         {"start": 0, "dur": 12, "midi": 33, "vel": 100, "string": 3, "fret": 0},
+         {"start": 12, "dur": 12, "midi": 45, "vel": 100, "string": 3, "fret": 12},
+         {"start": 24, "dur": 12, "midi": 40, "vel": 100},
+         {"start": 36, "dur": 12, "midi": 31, "vel": 100, "string": 4, "fret": 3}
+       ]}},
+      {"id": "c2", "name": "", "kind": "chorus", "repeat": 1, "lyrics": [], "chords": [], "of": "c"}
+    ]},
+    "content": "[Chorus]\n| [ch]A[/ch] |\n\n[tab]\nG|----------------|\nD|--------2-------|\nA|0---12----------|\nE|------------3---|\n[/tab]\n\n[Chorus]\n| [ch]A[/ch] |\n\n[tab]\nG|----------------|\nD|--------2-------|\nA|0---12----------|\nE|------------3---|\n[/tab]"
+  },
+  {
+    "name": "v2: an arrangement — repeats, labels, a key change, tempo and time changes, a section written once",
+    "structure": {"v": 2, "sections": [
+      {"id": "v", "name": "", "kind": "verse", "repeat": 1, "chords": [["G", "", "", ""], ["D", "", "", ""]], "lyrics": [{"text": "I walk the line", "chords": [{"at": 2, "chord": "G"}, {"at": 11, "chord": "D/F#"}]}]},
+      {"id": "c", "name": "", "kind": "chorus", "repeat": 1, "chords": [["C", "", "G", ""], ["D", "", "", ""]], "lyrics": []},
+      {"id": "b", "name": "", "kind": "bridge", "repeat": 1, "chords": [["Am", "", ""], ["D", "", ""]], "lyrics": [], "notes": "half time"}
+    ],
+     "arrangement": [{"id": "a1", "section": "v"}, {"id": "a2", "section": "c", "energy": 4}, {"id": "a3", "section": "v", "label": "2"}, {"id": "a4", "section": "c"}, {"id": "a5", "section": "b", "ts": "3/4", "tempo": 80}, {"id": "a6", "section": "c", "label": "last", "repeat": 2, "transpose": 2, "ramp": {"to": 70, "bars": 2}, "hold": true}, {"id": "a7", "section": "v", "coda": true, "stop": true, "transpose": -1}]},
+    "content": "[Verse]\n  [ch]G[/ch]        [ch]D/F#[/ch]\nI walk the line\n\n[Chorus]\n| [ch]C[/ch] [ch]G[/ch] | [ch]D[/ch] |\n\n[Verse (2)]\n\n[Chorus]\n\n[Bridge]\n(In 3/4)\n(Tempo 80)\n(half time)\n| [ch]Am[/ch] | [ch]D[/ch] |\n\n[Chorus (last) x2]\n(Up 2 semitones)\n(To 70 BPM over the last 2 bars)\n(Hold the last chord)\n| [ch]D[/ch] [ch]A[/ch] | [ch]E[/ch] |\n\n[Verse]\n(Coda)\n(Down 1 semitone)\n(Stop on the last bar)\n  [ch]F#[/ch]       [ch]C#/F[/ch]\nI walk the line"
+  },
+  {
+    "name": "v2: two riff lanes (a named lead with techniques and a tie, a bass line), played again a semitone down",
+    "structure": {"v": 2, "sections": [
+      {"id": "r", "name": "Riff", "kind": "intro", "repeat": 2, "chords": [["E", "", "", ""]], "lyrics": [], "riffs": [{"name": "Lead", "inst": "guitar", "tuning": [40, 45, 50, 55, 59, 64], "capo": 0, "cells": 4, "den": 4, "bars": 1, "notes": [{"start": 0, "dur": 6, "midi": 40, "vel": 100, "string": 6, "fret": 0, "tech": ["pm"]}, {"start": 6, "dur": 3, "midi": 43, "vel": 100, "string": 6, "fret": 3, "tech": ["h"]}, {"start": 9, "dur": 3, "midi": 45, "vel": 100, "string": 6, "fret": 5, "tech": ["p"]}, {"start": 12, "dur": 6, "midi": 43, "vel": 100, "string": 6, "fret": 3, "tech": ["/"]}, {"start": 18, "dur": 6, "midi": 57, "vel": 100, "string": 3, "fret": 2, "tech": ["b"], "bend": 2}, {"start": 24, "dur": 12, "midi": 57, "vel": 100, "string": 3, "fret": 2, "tie": true}, {"start": 36, "dur": 12, "midi": 64, "vel": 100, "string": 1, "fret": 0, "tech": ["~"]}]}, {"name": "Bass", "inst": "bass", "tuning": [28, 33, 38, 43], "capo": 0, "cells": 4, "den": 4, "bars": 1, "notes": [{"start": 0, "dur": 24, "midi": 28, "vel": 100, "string": 4, "fret": 0}, {"start": 24, "dur": 12, "midi": 31, "vel": 100, "string": 4, "fret": 3, "tech": ["x"]}, {"start": 36, "dur": 12, "midi": 40, "vel": 100, "string": 3, "fret": 7, "tech": ["<>"]}]}]}
+    ],
+     "arrangement": [{"id": "x1", "section": "r"}, {"id": "x2", "section": "r", "transpose": -1, "repeat": 1}]},
+    "content": "[Riff x2]\n| [ch]E[/ch] |\n\n(Lead)\n[tab]\ne|------------0~--|\nB|----------------|\nG|------2b--------|\nD|----------------|\nA|----------------|\nE|0-353/----------|\n[/tab]\n\n(Bass)\n[tab]\nG|----------------|\nD|----------------|\nA|-----------<7>--|\nE|0-------x-------|\n[/tab]\n\n[Riff]\n(Down 1 semitone)\n| [ch]Eb[/ch] |\n\n(Lead)\n[tab]\ne|----------------|\nB|------------4~--|\nG|------1b--------|\nD|----------------|\nA|----------------|\nE|--242/----------|\n[/tab]\n\n(Bass)\n[tab]\nG|----------------|\nD|----------------|\nA|-----------<6>--|\nE|--------x-------|\n[/tab]"
+  },
+  {
+    "name": "v2: no arrangement, riffs[] as v1's riff, a section with a riff and words",
+    "structure": {"v": 2, "sections": [
+      {"id": "a", "name": "Verse", "kind": "verse", "repeat": 1, "chords": [], "lyrics": [{"text": "hello", "chords": [{"at": 0, "chord": "A"}]}], "riffs": [{"inst": "guitar", "tuning": [40, 45, 50, 55, 59, 64], "capo": 0, "cells": 4, "den": 4, "bars": 1, "notes": [{"start": 0, "dur": 12, "midi": 45, "vel": 90, "string": 5, "fret": 0}]}]},
+      {"id": "b", "name": "", "kind": "verse", "repeat": 1, "chords": [], "lyrics": [], "of": "a"}
+    ]},
+    "content": "[Verse]\n[ch]A[/ch]\nhello\n\n[tab]\ne|----------------|\nB|----------------|\nG|----------------|\nD|----------------|\nA|0---------------|\nE|----------------|\n[/tab]\n\n[Verse]\n[ch]A[/ch]\nhello\n\n[tab]\ne|----------------|\nB|----------------|\nG|----------------|\nD|----------------|\nA|0---------------|\nE|----------------|\n[/tab]"
+  }
+]

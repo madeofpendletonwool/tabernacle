@@ -1,0 +1,45 @@
+{
+  "name": "tabernacle-web",
+  "version": "1.0.0",
+  "license": "GPL-3.0-only",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "test": "vitest run",
+    "eval:listen": "vitest run --config vitest.eval.config.ts src/lib/listen",
+    "eval:noodle": "vitest run --config vitest.eval.config.ts src/lib/write/noodle"
+  },
+  "type": "module",
+  "devDependencies": {
+    "@coderline/alphatab-vite": "^1.9.0",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@tsconfig/svelte": "^5.0.9",
+    "@types/node": "^26.6.11",
+    "svelte": "^5.60.2",
+    "svelte-check": "^4.7.9",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@breezystack/lamejs": "^1.2.7",
+    "@coderline/alphatab": "^1.9.0",
+    "@spotify/basic-pitch": "^1.0.1",
+    "@tensorflow/tfjs-backend-cpu": "^4.22.0",
+    "@tensorflow/tfjs-backend-wasm": "^4.22.0",
+    "@tensorflow/tfjs-backend-webgl": "^4.22.0",
+    "@tensorflow/tfjs-converter": "^4.22.0",
+    "@tensorflow/tfjs-core": "^4.22.0",
+    "@tombatossals/chords-db": "^0.5.1",
+    "dejavu-fonts-ttf": "^2.37.3",
+    "fflate": "^0.8.4",
+    "jspdf": "^4.2.1"
+  },
+  "private": true,
+  "overrides": {
+    "@spotify/basic-pitch": {
+      "@tensorflow/tfjs": "4.22.0"
+    }
+  }
+}

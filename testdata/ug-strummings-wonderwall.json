@@ -1,0 +1,162 @@
+[
+ {
+  "part": "Verse",
+  "denuminator": 16,
+  "bpm": 88,
+  "is_triplet": 0,
+  "measures": [
+   {
+    "measure": 1
+   },
+   {
+    "measure": 202
+   },
+   {
+    "measure": 1
+   },
+   {
+    "measure": 202
+   },
+   {
+    "measure": 3
+   },
+   {
+    "measure": 202
+   },
+   {
+    "measure": 202
+   },
+   {
+    "measure": 101
+   },
+   {
+    "measure": 1
+   },
+   {
+    "measure": 101
+   },
+   {
+    "measure": 1
+   },
+   {
+    "measure": 202
+   },
+   {
+    "measure": 3
+   },
+   {
+    "measure": 202
+   },
+   {
+    "measure": 202
+   },
+   {
+    "measure": 101
+   },
+   {
+    "measure": 1
+   },
+   {
+    "measure": 101
+   },
+   {
+    "measure": 1
+   },
+   {
+    "measure": 202
+   },
+   {
+    "measure": 3
+   },
+   {
+    "measure": 202
+   },
+   {
+    "measure": 1
+   },
+   {
+    "measure": 101
+   },
+   {
+    "measure": 202
+   },
+   {
+    "measure": 103
+   },
+   {
+    "measure": 202
+   },
+   {
+    "measure": 101
+   },
+   {
+    "measure": 1
+   },
+   {
+    "measure": 101
+   },
+   {
+    "measure": 1
+   },
+   {
+    "measure": 101
+   }
+  ]
+ },
+ {
+  "part": "Chorus",
+  "denuminator": 16,
+  "bpm": 88,
+  "is_triplet": 0,
+  "measures": [
+   {
+    "measure": 1
+   },
+   {
+    "measure": 202
+   },
+   {
+    "measure": 1
+   },
+   {
+    "measure": 202
+   },
+   {
+    "measure": 3
+   },
+   {
+    "measure": 202
+   },
+   {
+    "measure": 202
+   },
+   {
+    "measure": 101
+   },
+   {
+    "measure": 1
+   },
+   {
+    "measure": 101
+   },
+   {
+    "measure": 1
+   },
+   {
+    "measure": 202
+   },
+   {
+    "measure": 3
+   },
+   {
+    "measure": 202
+   },
+   {
+    "measure": 202
+   },
+   {
+    "measure": 103
+   }
+  ]
+ }
+]

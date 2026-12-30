@@ -1,0 +1,671 @@
+[
+ {
+  "name": "empty",
+  "structure": {
+   "v": 2,
+   "sections": []
+  },
+  "want": {
+   "sections": 0,
+   "no_chords": [],
+   "no_words": [],
+   "lines": 0,
+   "bars": 0,
+   "arranged": false,
+   "energy": null,
+   "tracks": [],
+   "takes": [],
+   "last": "",
+   "mix": ""
+  },
+  "takes": {
+   "take0001": {
+    "made": "2027-01-20T10:00:00Z",
+    "came": "2027-02-05T10:00:00Z"
+   },
+   "take0002": {
+    "made": "2027-02-03T10:00:00Z",
+    "came": "2027-02-03T10:00:00Z"
+   },
+   "take0003": {
+    "made": "2027-02-04T10:00:00Z",
+    "came": "2027-02-04T10:00:00Z"
+   }
+  }
+ },
+ {
+  "name": "sections with gaps, a repeat of another, words over chords only",
+  "structure": {
+   "v": 2,
+   "sections": [
+    {
+     "id": "v1",
+     "name": "Verse 1",
+     "kind": "verse",
+     "repeat": 1,
+     "chords": [
+      [
+       "G",
+       "",
+       "",
+       ""
+      ],
+      [
+       "C",
+       "",
+       "",
+       ""
+      ]
+     ],
+     "lyrics": [
+      {
+       "text": "some words",
+       "chords": []
+      }
+     ]
+    },
+    {
+     "id": "c1",
+     "name": "",
+     "kind": "chorus",
+     "repeat": 1,
+     "chords": [
+      [
+       "G",
+       "",
+       "",
+       ""
+      ],
+      [
+       "C",
+       "",
+       "",
+       ""
+      ]
+     ],
+     "lyrics": []
+    },
+    {
+     "id": "s1",
+     "name": "",
+     "kind": "solo",
+     "repeat": 1,
+     "chords": [],
+     "lyrics": []
+    },
+    {
+     "id": "v2",
+     "name": "",
+     "kind": "verse",
+     "repeat": 1,
+     "chords": [],
+     "lyrics": [],
+     "of": "v1"
+    },
+    {
+     "id": "b1",
+     "name": "",
+     "kind": "bridge",
+     "repeat": 1,
+     "chords": [],
+     "lyrics": [
+      {
+       "text": "",
+       "chords": [
+        {
+         "at": 0,
+         "chord": "Am"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "want": {
+   "sections": 4,
+   "no_chords": [
+    "Solo"
+   ],
+   "no_words": [
+    "Chorus",
+    "Bridge"
+   ],
+   "lines": 1,
+   "bars": 6,
+   "arranged": false,
+   "energy": null,
+   "tracks": [],
+   "takes": [],
+   "last": "",
+   "mix": ""
+  },
+  "takes": {
+   "take0001": {
+    "made": "2027-01-20T10:00:00Z",
+    "came": "2027-02-05T10:00:00Z"
+   },
+   "take0002": {
+    "made": "2027-02-03T10:00:00Z",
+    "came": "2027-02-03T10:00:00Z"
+   },
+   "take0003": {
+    "made": "2027-02-04T10:00:00Z",
+    "came": "2027-02-04T10:00:00Z"
+   }
+  }
+ },
+ {
+  "name": "arranged, with energy by bars, and recordings",
+  "structure": {
+   "v": 2,
+   "sections": [
+    {
+     "id": "v1",
+     "name": "",
+     "kind": "verse",
+     "repeat": 1,
+     "chords": [
+      [
+       "G",
+       "",
+       "",
+       ""
+      ],
+      [
+       "C",
+       "",
+       "",
+       ""
+      ]
+     ],
+     "lyrics": [
+      {
+       "text": "some words",
+       "chords": []
+      }
+     ]
+    },
+    {
+     "id": "c1",
+     "name": "",
+     "kind": "chorus",
+     "repeat": 2,
+     "chords": [
+      [
+       "G",
+       "",
+       "",
+       ""
+      ],
+      [
+       "C",
+       "",
+       "",
+       ""
+      ]
+     ],
+     "lyrics": [
+      {
+       "text": "some words",
+       "chords": []
+      }
+     ]
+    }
+   ],
+   "arrangement": [
+    {
+     "id": "i1",
+     "section": "v1",
+     "energy": 2
+    },
+    {
+     "id": "i2",
+     "section": "c1",
+     "energy": 5
+    },
+    {
+     "id": "i3",
+     "section": "v1"
+    }
+   ],
+   "tracks": [
+    {
+     "id": "t1",
+     "name": "Lead",
+     "kind": "vocal",
+     "vol": 1,
+     "pan": 0,
+     "regions": [
+      {
+       "id": "r1",
+       "item": "i1",
+       "bar": 0,
+       "tick": 0,
+       "dur": 2,
+       "takes": [
+        {
+         "take": "take0002",
+         "at": 0
+        },
+        {
+         "take": "take0001",
+         "at": 0
+        }
+       ],
+       "pick": 0
+      },
+      {
+       "id": "r2",
+       "item": "gone",
+       "bar": 0,
+       "tick": 0,
+       "dur": 2,
+       "takes": [
+        {
+         "take": "take0003",
+         "at": 0
+        }
+       ],
+       "pick": 0
+      },
+      {
+       "id": "r3",
+       "item": "i2",
+       "bar": 0,
+       "tick": 0,
+       "dur": 2,
+       "takes": [
+        {
+         "take": "take0003",
+         "at": 0
+        }
+       ],
+       "pick": 0,
+       "mute": true
+      }
+     ]
+    },
+    {
+     "id": "t2",
+     "name": "",
+     "kind": "bass",
+     "vol": 1,
+     "pan": 0,
+     "regions": []
+    },
+    {
+     "id": "t3",
+     "name": "",
+     "kind": "electric",
+     "vol": 1,
+     "pan": 0,
+     "regions": [
+      {
+       "id": "r4",
+       "item": "i1",
+       "bar": 0,
+       "tick": 0,
+       "dur": 2,
+       "takes": [
+        {
+         "take": "take0001",
+         "at": 0
+        }
+       ],
+       "pick": 0
+      },
+      {
+       "id": "r5",
+       "item": "i2",
+       "bar": 0,
+       "tick": 0,
+       "dur": 2,
+       "takes": [
+        {
+         "take": "take0001",
+         "at": 0
+        }
+       ],
+       "pick": 0
+      },
+      {
+       "id": "r6",
+       "item": "i2",
+       "bar": 0,
+       "tick": 0,
+       "dur": 2,
+       "takes": [
+        {
+         "take": "notsent01",
+         "at": 0
+        }
+       ],
+       "pick": 0
+      }
+     ]
+    }
+   ]
+  },
+  "mix": "2027-02-10T00:00:00Z",
+  "want": {
+   "sections": 2,
+   "no_chords": [],
+   "no_words": [],
+   "lines": 2,
+   "bars": 8,
+   "arranged": true,
+   "energy": 4,
+   "tracks": [
+    {
+     "name": "Lead",
+     "kind": "vocal",
+     "regions": 1
+    },
+    {
+     "name": "",
+     "kind": "bass",
+     "regions": 0
+    },
+    {
+     "name": "",
+     "kind": "electric",
+     "regions": 3
+    }
+   ],
+   "takes": [
+    "2027-01-20T10:00:00Z",
+    "2027-02-03T10:00:00Z"
+   ],
+   "last": "2027-02-05T10:00:00Z",
+   "mix": "2027-02-10T00:00:00Z"
+  },
+  "takes": {
+   "take0001": {
+    "made": "2027-01-20T10:00:00Z",
+    "came": "2027-02-05T10:00:00Z"
+   },
+   "take0002": {
+    "made": "2027-02-03T10:00:00Z",
+    "came": "2027-02-03T10:00:00Z"
+   },
+   "take0003": {
+    "made": "2027-02-04T10:00:00Z",
+    "came": "2027-02-04T10:00:00Z"
+   }
+  }
+ },
+ {
+  "name": "tracks this song doesn't need: only an empty one is, whatever it says",
+  "structure": {
+   "v": 2,
+   "sections": [
+    {
+     "id": "v1",
+     "name": "",
+     "kind": "verse",
+     "repeat": 1,
+     "chords": [
+      [
+       "G",
+       "",
+       "",
+       ""
+      ],
+      [
+       "C",
+       "",
+       "",
+       ""
+      ]
+     ],
+     "lyrics": [
+      {
+       "text": "some words",
+       "chords": []
+      }
+     ]
+    },
+    {
+     "id": "c1",
+     "name": "",
+     "kind": "chorus",
+     "repeat": 2,
+     "chords": [
+      [
+       "G",
+       "",
+       "",
+       ""
+      ],
+      [
+       "C",
+       "",
+       "",
+       ""
+      ]
+     ],
+     "lyrics": [
+      {
+       "text": "some words",
+       "chords": []
+      }
+     ]
+    }
+   ],
+   "arrangement": [
+    {
+     "id": "i1",
+     "section": "v1",
+     "energy": 2
+    },
+    {
+     "id": "i2",
+     "section": "c1",
+     "energy": 5
+    },
+    {
+     "id": "i3",
+     "section": "v1"
+    }
+   ],
+   "tracks": [
+    {
+     "id": "t1",
+     "name": "Lead",
+     "kind": "vocal",
+     "vol": 1,
+     "pan": 0,
+     "regions": [
+      {
+       "id": "r1",
+       "item": "i1",
+       "bar": 0,
+       "tick": 0,
+       "dur": 2,
+       "takes": [
+        {
+         "take": "take0002",
+         "at": 0
+        },
+        {
+         "take": "take0001",
+         "at": 0
+        }
+       ],
+       "pick": 0
+      },
+      {
+       "id": "r2",
+       "item": "gone",
+       "bar": 0,
+       "tick": 0,
+       "dur": 2,
+       "takes": [
+        {
+         "take": "take0003",
+         "at": 0
+        }
+       ],
+       "pick": 0
+      },
+      {
+       "id": "r3",
+       "item": "i2",
+       "bar": 0,
+       "tick": 0,
+       "dur": 2,
+       "takes": [
+        {
+         "take": "take0003",
+         "at": 0
+        }
+       ],
+       "pick": 0,
+       "mute": true
+      }
+     ]
+    },
+    {
+     "id": "t2",
+     "name": "",
+     "kind": "bass",
+     "vol": 1,
+     "pan": 0,
+     "regions": [],
+     "unused": true
+    },
+    {
+     "id": "t3",
+     "name": "",
+     "kind": "electric",
+     "vol": 1,
+     "pan": 0,
+     "regions": [
+      {
+       "id": "r4",
+       "item": "i1",
+       "bar": 0,
+       "tick": 0,
+       "dur": 2,
+       "takes": [
+        {
+         "take": "take0001",
+         "at": 0
+        }
+       ],
+       "pick": 0
+      },
+      {
+       "id": "r5",
+       "item": "i2",
+       "bar": 0,
+       "tick": 0,
+       "dur": 2,
+       "takes": [
+        {
+         "take": "take0001",
+         "at": 0
+        }
+       ],
+       "pick": 0
+      },
+      {
+       "id": "r6",
+       "item": "i2",
+       "bar": 0,
+       "tick": 0,
+       "dur": 2,
+       "takes": [
+        {
+         "take": "notsent01",
+         "at": 0
+        }
+       ],
+       "pick": 0
+      }
+     ],
+     "unused": true
+    },
+    {
+     "id": "t4",
+     "name": "Backing",
+     "kind": "vocal",
+     "vol": 1,
+     "pan": 0,
+     "unused": true,
+     "regions": [
+      {
+       "id": "r9",
+       "item": "gone",
+       "bar": 0,
+       "tick": 0,
+       "dur": 2,
+       "takes": [
+        {
+         "take": "take0003",
+         "at": 0
+        }
+       ],
+       "pick": 0
+      }
+     ]
+    }
+   ]
+  },
+  "mix": "2027-02-10T00:00:00Z",
+  "want": {
+   "sections": 2,
+   "no_chords": [],
+   "no_words": [],
+   "lines": 2,
+   "bars": 8,
+   "arranged": true,
+   "energy": 4,
+   "tracks": [
+    {
+     "name": "Lead",
+     "kind": "vocal",
+     "regions": 1
+    },
+    {
+     "name": "",
+     "kind": "bass",
+     "regions": 0,
+     "unused": true
+    },
+    {
+     "name": "",
+     "kind": "electric",
+     "regions": 3
+    },
+    {
+     "name": "Backing",
+     "kind": "vocal",
+     "regions": 0,
+     "unused": true
+    }
+   ],
+   "takes": [
+    "2027-01-20T10:00:00Z",
+    "2027-02-03T10:00:00Z"
+   ],
+   "last": "2027-02-05T10:00:00Z",
+   "mix": "2027-02-10T00:00:00Z"
+  },
+  "takes": {
+   "take0001": {
+    "made": "2027-01-20T10:00:00Z",
+    "came": "2027-02-05T10:00:00Z"
+   },
+   "take0002": {
+    "made": "2027-02-03T10:00:00Z",
+    "came": "2027-02-03T10:00:00Z"
+   },
+   "take0003": {
+    "made": "2027-02-04T10:00:00Z",
+    "came": "2027-02-04T10:00:00Z"
+   }
+  }
+ }
+]

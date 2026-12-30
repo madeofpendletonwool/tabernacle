@@ -1,0 +1,27 @@
+{
+  "strum-g-d-em-c": {
+    "f1": 0.85,
+    "chords": 1
+  },
+  "riff-slides-bends": {
+    "f1": 0.97
+  },
+  "power-drop-d": {
+    "f1": 0.65,
+    "chords": 0.75
+  },
+  "hummed-melody": {
+    "f1": 0.96
+  },
+  "fingerpicked-am-c-g-e": {
+    "f1": 0.63,
+    "chords": 1
+  },
+  "piano-am-f-c-g": {
+    "f1": 0.93,
+    "chords": 1
+  },
+  "bass-root-fifth": {
+    "f1": 0.97
+  }
+}

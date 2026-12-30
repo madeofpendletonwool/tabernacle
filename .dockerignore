@@ -1,0 +1,9 @@
+bin
+data
+web/node_modules
+web/dist
+.git
+.scratch
+.env
+.github
+docs

@@ -1,0 +1,46 @@
+services:
+  tabernacle:
+    build:
+      context: .
+      args:
+        # Shown on the admin page. The deploy sets TABERNACLE_COMMIT from git;
+        # without it the commit is just left blank.
+        COMMIT: ${TABERNACLE_COMMIT:-}
+        VERSION: ${TABERNACLE_VERSION:-dev}
+    image: tabernacle
+    container_name: tabernacle
+    ports:
+      # Host port: set TABERNACLE_PORT in .env next to this file to change it.
+      - "${TABERNACLE_PORT:-8080}:8080"
+    volumes:
+      - ./data:/data
+      # - /mnt/nas/tabernacle:/backup-copy           # for TABERNACLE_BACKUP_COPY_DIR
+      # A folder of Guitar Pro / MusicXML files to bulk import, read-only:
+      #   docker compose exec tabernacle tabernacle import-files --user NAME /import
+      # - /mnt/nas/guitar-pro:/import:ro
+    # Settings go in .env next to this file (optional), one per line, e.g.
+    #   TABERNACLE_TRUST_PROXY=true                  # behind a reverse proxy that terminates HTTPS
+    #   TABERNACLE_PUBLIC_URL=https://guitar.example.com
+    #   TABERNACLE_ALLOW_SIGNUP=true                 # default: admins add people
+    #   TABERNACLE_OIDC_ISSUER=https://auth.example.com/application/o/tabernacle/
+    #   TABERNACLE_OIDC_CLIENT_ID=tabernacle
+    #   TABERNACLE_OIDC_CLIENT_SECRET=change-me
+    #   TABERNACLE_OIDC_NAME=Authentik
+    #   TABERNACLE_OIDC_ADMIN_GROUP=guitar-admins
+    # OIDC redirect URI: <TABERNACLE_PUBLIC_URL>/api/auth/oidc/callback
+    #
+    # Backups (on by default): nightly into ./data/backups, verified, keeping 7 daily,
+    # 4 weekly and 6 monthly. The time is the container's local time, so set TZ.
+    #   TZ=America/Chicago
+    #   TABERNACLE_BACKUP_TIME=03:30
+    #   TABERNACLE_BACKUP_KEEP_DAILY=7               # also _KEEP_WEEKLY=4, _KEEP_MONTHLY=6
+    #   TABERNACLE_BACKUP=false                      # no scheduled backups (the admin page still works)
+    # A second copy on another disk (strongly recommended): mount it below and set
+    #   TABERNACLE_BACKUP_COPY_DIR=/backup-copy
+    # The folder must be writable by uid 10001.
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      TABERNACLE_ADDR: ":8080"
+    restart: unless-stopped

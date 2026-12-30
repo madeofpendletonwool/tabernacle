@@ -1,0 +1,21 @@
+{
+  "name": "Tabernacle",
+  "short_name": "Tabernacle",
+  "description": "Your chords, tabs and setlists, on and off stage.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#121417",
+  "theme_color": "#121417",
+  "categories": ["music", "entertainment"],
+  "icons": [
+    { "src": "/logo-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/logo-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Setlists", "url": "/setlists", "icons": [{ "src": "/logo-192.png", "sizes": "192x192" }] }
+  ]
+}

@@ -1,0 +1,186 @@
+# How it works
+
+For anyone changing the code.
+
+## Development
+
+```sh
+make dev    # Go API on :8080 + Vite on :5173 (proxies /api)
+make test   # go vet/test, vitest, svelte-check
+```
+
+- `main.go`, `api.go`, `store.go`: Go server, JSON API, SQLite (pure Go, no cgo). The built
+  frontend is embedded in the binary.
+- `migrate.go`: schema migrations (`PRAGMA user_version`); append new ones, never edit old ones.
+- `auth.go`, `users.go`, `oidc.go`: sessions, accounts, admin API, CSRF and rate limiting, OIDC.
+- `backup.go`, `backup_api.go`: server backups, rotation, restore. `library.go`: per-user export/import.
+- `sharing.go`: shares, public links, the people picker. Who can see a song is decided by the
+  `songVisible` rule in `store.go`.
+- `versions.go`: `GET /api/songs/{id}/versions`, a song's versions over what the viewer can see.
+- `drafts.go`, `arrange.go`, `clips.go`: the notebook (drafts, ideas; the arrangement,
+  structure v2 and its v1 migration, riff techniques) and its recordings. `collab.go`,
+  `history.go`: comments, suggested parts, what's new; versions.
+  `web/src/lib/write/`: the editor's model (`types.ts`, `grid.ts`, `lyrics.ts`, `content.ts`,
+  `theory.ts` for the chord helper, `store.ts` for offline, `editor.svelte.ts` for autosave and
+  undo), `album/` (albums: stage, goal, map, templates; with `albums.go`, `library_albums.go`),
+  `capture.svelte.ts` (recording), `jam/` (the backing jam), `arrange/` (tempo map,
+  arrangement edits, the timeline's layout), `tab/` (tab editor operations, Guitar Pro track
+  import), `export/` (MIDI, Guitar Pro 7 via alphaTex, MusicXML) and `studio/` (the recorder; with
+  `takes.go` and `tracks.go`; also pedals and recording the parts), `noodle/` (listening while you play).
+- `web/src/lib/tabparse.ts`: parses UG markup (`[ch]`, `[Verse]`, `[tab]`) and plain text.
+- `web/src/lib/music.ts`: chord parsing, transposition, key spelling.
+- `web/src/lib/chorddb.ts`: chord-name → shape lookup with aliases and fallbacks; `bass.ts`: bass boxes.
+- `web/src/lib/parts.ts`: song types → instruments, version picking. `tabplay.ts`: ASCII tab → timed
+  notes (played by `audio/tabplayer.svelte.ts`).
+- `web/src/lib/bookmarklet.ts`: the bookmarklet and its payload format.
+
+## Drafts, albums and the recorder
+
+- A draft is a `songs` row with `draft = 1` (so sharing, setlists, versions, backups and the
+  library work unchanged) plus `song_drafts`: stage, feel, the **structure** JSON and a
+  revision counter. Title, key, capo, tempo and time signature stay on `songs`. The song's
+  `content` is made from the structure on every save (`draftContent` in `drafts.go`, mirrored
+  by `web/src/lib/write/content.ts`; `web/src/lib/testdata/draft-content.json` keeps them in step).
+- Structure v2: `sections[]` of `{id, name, kind, chords[bar][beat], lyrics[{text, chords[{at,
+  chord}]}], repeat, of, notes, jam, riffs[]}`, an optional `arrangement[]` of `{id, section,
+  label, repeat, transpose, tempo, ramp{to, bars}, ts, energy, jam, hold, stop, coda}` and a
+  song-level `jam` (`parts`, `count_in`, `click`, `fills`). A riff lane is `{name, inst, tuning,
+  capo, cells, den, bars, notes[{start, dur, midi, vel, string, fret, tie, tech[], bend}]}` on a
+  12-ticks-a-cell grid (rests are the gaps). A section's (and an item's) `jam` can also set
+  `riff` (voice), `filltype`, `crash`, `density` and `mute[]`. The server checks it strictly
+  (unknown fields refused, 1 MB, 48 sections, 64 bars, 128 arrangement items, 1024 bars played).
+  Section ids are stable: recordings point at them (`draft_clips.section_id`).
+- v1 (no `arrangement`, one `riff` per section) is read as v2 in code, both on the server
+  (`migrate` in `arrange.go`, on every read and write) and offline (`migrateStructure` in
+  `types.ts`); its song text is unchanged (no arrangement: the v1 text exactly). Absent
+  `arrangement` means "each section once, in order". No database migration was needed; the
+  editor sends `duration_sec` (from the tempo map) with each save, kept as the song's duration
+  (`duration_source = 'draft'`, which the tempo lookup never overwrites).
+- **The recorder** (`takes.go`, `tracks.go`, `lib/write/studio/`, loaded only in Arrange). The
+  structure has `tracks[]` of `{id, name, kind, vol, pan, mute, solo, fx, regions[]}` and `mix`. A region is
+  `{id, item, bar, tick, ms, dur, takes[{take, at}], pick, gain, fade_in, fade_out, group, mute}`:
+  it starts at a musical position in an arrangement item and plays `dur` seconds of the picked
+  take from its second `at`. Takes are rows in `draft_takes`, their files in the
+  content-addressed store. `take` is a uid made on the device, so a region can point at a take
+  that hasn't been uploaded. Uploads (`take_uploads`) are resumable by offset and checked by
+  SHA-256; unfinished ones expire.
+- Timing: a take's position is what the player heard, so it's moved back by the calibrated round
+  trip plus the mix's own delay. The compressor (6 ms) and each oversampled amp stage (4 ms) delay the
+  sound, so every chain's delay is measured with an impulse and the others wait for the slowest.
+  The bounce runs the same scheduling and graph on an `OfflineAudioContext`.
+- **Saving and merging.** Every draft has a revision number. `PUT /api/drafts/{id}` must send the
+  one it started from as `base_rev`; if the draft has moved on (or an old app sends none) the
+  answer is `409 {error, draft}` with the draft as it is, and nothing is written. The merge is
+  only in the browser (`lib/write/merge.ts`), three ways, from the last version both had; it then
+  saves again on top. So there's one implementation, and nothing to keep in step in Go.
+
+  | | result |
+  | --- | --- |
+  | changed by one of the two | that change |
+  | changed by both, the same way | once |
+  | changed by both, differently | the one saving now, shown with *Use theirs*; the other stays in the history (`keep_other`) |
+  | deleted by one, changed by the other | it stays, with the change |
+  | added by both | both |
+
+  Sections, arrangement items, tracks and regions are matched by id; chords by bar and beat; lines
+  of words, bars and riffs (which have no ids) by likeness. Undo is a merge as well: a step is taken
+  back out of the song as it is now. `merge.test.ts` and `editor.test.ts` check with random edits
+  that nothing that doesn't conflict is lost.
+- **Around a draft** (`collab.go`, `history.go`, `lib/write/together.svelte.ts`,
+  `components/write/together/`): `draft_comments`, `draft_parts` (a take that's kept out of the
+  song's takes until it's added) and `draft_seen`. `song_drafts.collab` goes up with each of
+  them; the open editor asks `live` every 5 s when others are there, 10 s when it's shared, 30 s
+  when it isn't, and only fetches more when a number moved. A comment's pin is `{item, section,
+  bar, to, line, text, track}`.
+
+  | | |
+  | --- | --- |
+  | `GET`, `DELETE /api/drafts/{id}/live` | the revision, who's there; leaving |
+  | `GET /api/drafts/{id}/collab` | comments, parts, what's changed since the last visit |
+  | `POST /api/drafts/{id}/seen` | looked, up to here |
+  | `POST /api/drafts/{id}/comments` | comment, reply, or ask for a part (suggest) |
+  | `PATCH`, `DELETE /api/draft-comments/{id}` | edit your own, mark as sorted; delete |
+  | `POST /api/drafts/{id}/takes` with `part` | send a part (suggest) |
+  | `PATCH`, `DELETE /api/draft-parts/{id}` | added or declined (edit); take back your own |
+  | `GET`, `POST /api/drafts/{id}/revisions` | the history; name how it is now (edit) |
+  | `GET`, `PATCH /api/drafts/{id}/revisions/{rev}` | one, next to now; rename (edit) |
+  | `POST /api/drafts/{id}/revisions/{rev}/restore` | put it back (edit) |
+  | `GET /api/groups/{id}/ideas` | what a band is writing |
+
+  Shares take `permission`: `view`, `suggest` (songs being written only) or `edit`.
+- **Albums** (`albums.go`, `lib/write/album/`, `components/write/album/`; migration 23): `albums`,
+  `album_tracks` (`song_id` null: a placeholder), `album_refs` and `sound_templates`. Every change to an
+  album answers with the whole album. Deleting your own song leaves a placeholder with its title,
+  key and tempo (a trigger); someone else's leaves an empty one.
+
+  | | |
+  | --- | --- |
+  | `GET`, `POST /api/albums` | yours, tracks and all; a new one |
+  | `GET`, `PATCH`, `DELETE /api/albums/{id}` | one; details, brief, `add_words`, `dismiss`; delete |
+  | `PUT /api/albums/{id}/order` | `{tracks: [ids]}`, the running order |
+  | `POST /api/albums/{id}/tracks` | a song (`song_id`) or a placeholder |
+  | `PATCH`, `DELETE /api/albums/{id}/tracks/{track}` | plan, note, energy, mood; take it off |
+  | `POST /api/albums/{id}/tracks/{track}/start` | the placeholder becomes a draft |
+  | `GET`, `POST /api/templates`, `PATCH`, `DELETE /api/templates/{id}` | sound templates |
+
+- **Stage, not status.** Drafts used to have a status (idea, writing, demo, done) that only the
+  person could change. A second scale for albums would have contradicted it, so `song_drafts.stage`
+  replaced it everywhere: empty means "follow the song", anything else was set by hand. *Done* was
+  carried over, and *demo* became *arranged* if the draft had no audio tracks; idea and writing now
+  follow the song. The old `status` column is still in the table, unread. A stage is saved as an
+  ordinary draft edit. A track whose song wasn't written here has no draft, so its stage is on the track.
+- The server only counts what's in a song (`songFacts` in `albums.go`, the same as `facts.ts` for a
+  draft that's open; `facts.fixture.json` keeps them in step). Everything that's an opinion is pure
+  TypeScript over those facts and has tests: `stage.ts` (the stage, `missing()` with a code and
+  the stage each thing holds back), `goal.ts` (goals, pace, what could be cut), `cohesion.ts` (the
+  map's rules, on the setlist builder's `transition`) and `template.ts` (`setupOf`,
+  `applyTemplate`, which changes a structure in place inside one `doc.edit`). A session planner can
+  start from `missing()`.
+- **When a take was made** (migration 24): `draft_takes.recorded_at` and `draft_clips.recorded_at`
+  are when it was played, by the device (`recorded_at`, with `sent_at`: what its clock shows now).
+  `deviceTime` in `takes.go`: a clock more than 10 minutes off is corrected by as much, the future
+  becomes now, and nonsense is dropped, never refused. Empty (older takes, older apps) means
+  `created_at` stands in. It's kept by a copy, a suggested part and a memo put on a track. The early-take
+  note uses it; whether a mixdown is up to date still goes by when takes arrived.
+- **Tracks a song doesn't need**: `unused: true` on the track. It means something only while there's
+  nothing to hear on it, so a take settles any contradiction, and recording on it clears it. A field on
+  the track (not a deleted track, nor a list elsewhere) keeps its sound, is an ordinary edit with undo,
+  merging and history, and comes through apps from before it. `songFacts` in Go and TypeScript both
+  report it; templates leave it out.
+- **Noodle** (`lib/write/noodle/`, `pages/Noodle.svelte`): the recorder's input and storage worker, writing
+  30-second pieces to a folder of its own, FLAC once done. `book.ts` is the journal (sessions, what's
+  kept, sending exactly once, clearing), `noodle.worker.ts` the analysis. It hears a copy of the
+  sound, so falling behind can't touch the recording. `features.ts` makes 24 numbers a frame (bass and
+  treble chroma, overtones taken out); `phrases.ts` splits at pauses and
+  compares phrases by dynamic time warping, up to a third faster or slower. All pure and seeded in tests.
+- **Recording the parts** (`components/write/studio/Tracking.svelte`): a face on the recorder, not another one.
+  `studio/tracking.ts` is what's next, what a press does and which pass a mark means;
+  `studio/pedals.ts` is the pedals, on `pedalAction` from stage mode. What needs a take comes from
+  `songFacts`. A planner can open it with `/write/{id}?tracking=1`.
+- Extending it: Bump `v` and migrate in `migrate` (Go) and `migrateStructure` (TS) when a change
+  isn't additive.
+- The jam is pure planning (`lib/write/jam/plan.ts`, `grooves.ts`: events on a 12-ticks-a-beat
+  grid) plus a lookahead clock (`clock.ts`) and a graph (`engine.svelte.ts`), so new parts and
+  patterns are data, and tests cover the music without audio.
+
+## The library at scale
+
+The library is built for 100,000 songs and more. The server keeps a compact index of every song in
+memory and answers the library a page at a time (`GET /api/library`), a song (every version of it)
+a row; the page only draws the rows on screen, so scrolling a huge library is as smooth as a small
+one, on a phone too. Sorting by title or artist adds an A–Z strip at the right edge to drag
+through, and the list comes back where you left it when you return from a song. On a computer,
+`/` searches, ↑/↓ (or j/k) move, Enter opens and `f` stars.
+
+Versions are grouped once, on the server (each song has a `group_key`, kept up to date as songs
+are added, renamed or re-filed), so the library, artist pages and "other versions" agree.
+
+Offline, each device keeps a small index of everything you can see (about 95 bytes a song, under
+10 MB for 100,000) and brings it up to date with only what changed (`GET /api/library/sync`). The
+full text is kept for the songs you're likely to want: setlists, your own and shared songs you've
+opened or starred, up to 2,000.
+
+For scripts: `GET /api/library?scope=mine|shared|groups|friends|all&favorite=1&type=&instrument=&artist=&q=&sort=recent|opened|played|title|artist&limit=&cursor=|offset=`
+answers `{rows, total, versions, start, next, snap, sections}`; pass `next` back as `cursor` for
+the following page. `GET /api/library/facets` has the counts per filter. `GET /api/songs` still
+lists whole songs (add `limit=` on a big library).
