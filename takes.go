@@ -90,6 +90,8 @@ type Take struct {
 	URL        string  `json:"url"`
 	HasPeaks   bool    `json:"has_peaks"`
 	CanDelete  bool    `json:"can_delete"`
+	// Print: a code for what a mixdown was made from (mixprint.go).
+	Print string `json:"print,omitempty"`
 }
 
 // TakeRec: where and how a take was recorded. Track, Item, Bar, Tick, Ms:
@@ -149,6 +151,8 @@ type TakeInput struct {
 	// (deviceTime makes one honest time of the two).
 	RecordedAt string `json:"recorded_at"`
 	SentAt     string `json:"sent_at"`
+	// Print: a mixdown's code for what it was made from ("": it doesn't say).
+	Print string `json:"print,omitempty"`
 	// Part: it's a suggestion for the song, not a take on its tracks. The
 	// suggestion is made when the last byte is here.
 	Part *PartInput `json:"part,omitempty"`
@@ -182,6 +186,9 @@ func (in *TakeInput) clean() error {
 	}
 	if in.DurationMs < 0 || in.DurationMs > maxRegionSec*1000 {
 		in.DurationMs = 0
+	}
+	if in.Print != "" && (in.Kind != "mix" || !mixPrintRe.MatchString(in.Print)) {
+		return userError("bad mixdown details")
 	}
 	in.RecordedAt, in.SentAt = deviceTime(in.RecordedAt, in.SentAt), ""
 	if in.Part != nil {
@@ -235,7 +242,7 @@ type errOffset struct{ at int64 }
 func (e errOffset) Error() string { return "that isn't where the upload is" }
 
 const takeCols = `t.id, t.uid, t.kind, t.name, t.mime, t.size, t.duration_ms, t.sample_rate, t.channels, t.bits, t.rec, t.created_at, COALESCE(t.recorded_at, ''),
-	COALESCE(t.deleted_at, ''), t.sha256, t.peaks IS NOT NULL, t.owner_id, b.id, b.username, b.display_name, s.owner_id
+	COALESCE(t.deleted_at, ''), t.print, t.sha256, t.peaks IS NOT NULL, t.owner_id, b.id, b.username, b.display_name, s.owner_id
 	FROM draft_takes t JOIN songs s ON s.id = t.song_id LEFT JOIN users b ON b.id = t.by_id`
 
 type takeRow struct {
@@ -254,7 +261,7 @@ func scanTakes(rows *sql.Rows, user int64) ([]takeRow, error) {
 		var bu, bd *string
 		var songOwner int64
 		if err := rows.Scan(&t.ID, &t.UID, &t.Kind, &t.Name, &t.Mime, &t.Size, &t.DurationMs, &t.SampleRate, &t.Channels, &t.Bits, &rec, &t.CreatedAt, &t.RecordedAt,
-			&t.DeletedAt, &t.sha, &t.HasPeaks, &owner, &by, &bu, &bd, &songOwner); err != nil {
+			&t.DeletedAt, &t.Print, &t.sha, &t.HasPeaks, &owner, &by, &bu, &bd, &songOwner); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal([]byte(rec), &t.Rec); err != nil {
@@ -264,7 +271,7 @@ func scanTakes(rows *sql.Rows, user int64) ([]takeRow, error) {
 			t.By = &Person{ID: *by, Username: *bu, DisplayName: *bd}
 		}
 		t.CanDelete = songOwner == user || (owner != nil && *owner == user) || (by != nil && *by == user)
-		t.URL = fmt.Sprintf("/api/takes/%d/audio?v=%s", t.ID, t.sha[:16])
+		t.URL = takeURL(t.ID, t.sha)
 		out = append(out, t)
 	}
 	return out, rows.Err()
@@ -587,8 +594,8 @@ func (s *Store) finishTake(user, songID, id int64, sha string, size int64, in Ta
 	if len(in.Peaks) > 0 {
 		peaks = in.Peaks
 	}
-	res, err := tx.Exec(`INSERT INTO draft_takes (uid, song_id, owner_id, by_id, kind, name, sha256, mime, size, duration_ms, sample_rate, channels, bits, rec, peaks, created_at, recorded_at)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, t.UID, songID, user, user, t.Kind, t.Name, sha, mt, size, t.DurationMs, t.SampleRate, t.Channels, t.Bits, string(rec), peaks, now(), nullIf(in.RecordedAt))
+	res, err := tx.Exec(`INSERT INTO draft_takes (uid, song_id, owner_id, by_id, kind, name, sha256, mime, size, duration_ms, sample_rate, channels, bits, rec, peaks, created_at, recorded_at, print)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, t.UID, songID, user, user, t.Kind, t.Name, sha, mt, size, t.DurationMs, t.SampleRate, t.Channels, t.Bits, string(rec), peaks, now(), nullIf(in.RecordedAt), in.Print)
 	if err != nil {
 		return TakeUpload{}, err
 	}
@@ -879,6 +886,10 @@ func readHead(p string, n int64) ([]byte, error) {
 	}
 	defer f.Close()
 	return io.ReadAll(io.LimitReader(f, n))
+}
+
+func takeURL(id int64, sha string) string {
+	return fmt.Sprintf("/api/takes/%d/audio?v=%s", id, sha[:min(16, len(sha))])
 }
 
 // moveBlob puts a finished file (its hash checked) into the store.

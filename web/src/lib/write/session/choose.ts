@@ -4,8 +4,9 @@
 // takes points, and the most points wins. `points` keeps them by name.
 // docs/architecture.md has the rules in words; change both.
 
-import { songMissing, songStage, dayOf, empty, stageRank, type RealStage } from '../album/stage';
+import { songMissing, songStage, staleMix, dayOf, empty, stageRank, type RealStage } from '../album/stage';
 import { couldCut, progress, songsToGo, timeLeft, trackSeconds } from '../album/goal';
+import { albumFinish, masterState } from '../album/master';
 import type { Album, AlbumSong, AlbumTrack, SongFacts } from '../album/types';
 import { kindOf } from '../studio/place';
 import { canEdit, type DraftSummary, type Idea } from '../types';
@@ -203,9 +204,12 @@ function steps(s: Song, x: Situation, before: boolean): Step[] {
     // Only noise is left to make: it can still be heard.
     if (x.quiet && f.tracks.some((t) => t.regions) && !out.length) out.push({ kind: 'listen', what: 'Listen to it so far', why: 'What’s left needs some noise. Hear what you’d keep, and what you’d play again.', loud: false });
   }
-  if (lacks('mixdown') && !lacks('takes')) out.push({ kind: 'mix', what: 'Mix it down', why: 'Every part is recorded.', loud: false, bonus: [['all recorded', 10]] });
-  if (lacks('old-mixdown') && !lacks('takes')) out.push({ kind: 'mix', what: 'Mix it down again', why: 'You’ve recorded since the last mixdown.', loud: false, again: true, bonus: [['all recorded', 10]] });
-  if (s.stage === 'mixed') out.push({ kind: 'decide', what: 'Hear the mix, and say if it’s done', why: 'It’s mixed. That’s all that’s left.', loud: false, bonus: [['one press from done', 16]] });
+  if (lacks('mixdown') && !lacks('takes')) {
+    if (!f.rough) out.push({ kind: 'rough', what: 'Make a rough mix', why: 'Every part is recorded. One press sets the levels, and the rest is yours to change.', loud: false, bonus: [['all recorded', 10], ['one press', 4]] });
+    out.push({ kind: 'mix', what: 'Mix it down', why: f.rough ? 'It has a rough mix. Change what you like, then make the file.' : 'Every part is recorded.', loud: false, bonus: [['all recorded', 10]] });
+  }
+  if (lacks('old-mixdown') && !lacks('takes')) out.push({ kind: 'mix', what: 'Mix it down again', why: staleMix(f) === 'changed' ? 'The mix has changed since the last mixdown.' : 'You’ve recorded since the last mixdown.', loud: false, again: true, bonus: [['all recorded', 10]] });
+  if (s.stage === 'mixed' && !lacks('old-mixdown')) out.push({ kind: 'decide', what: 'Hear the mix, and say if it’s done', why: 'It’s mixed. That’s all that’s left.', loud: false, bonus: [['one press from done', 16]] });
   return out;
 }
 
@@ -269,7 +273,8 @@ export function choose(x: Situation): Choice {
     const g = t.song as AlbumSong;
     if (!g.written || !g.facts || !canEdit(g.access) || (!online && x.here && !x.here.has(g.id))) return 0;
     const song: Song = { id: g.id, title: g.title || 'Untitled', stage: songStage(g).stage, facts: g.facts, seconds: trackSeconds(t).seconds, missing: songMissing(g) };
-    if (song.stage === 'done') return 0;
+    // (Done, but what would be exported isn't what it plays any more: that's still to do.)
+    if (song.stage === 'done' && !song.missing.length) return 0;
     const list = steps(song, x, !!st?.before);
     for (const step of list) {
       const rules: [string, number][] = [...extra];
@@ -279,7 +284,7 @@ export function choose(x: Situation): Choice {
         if (step.kind === 'take') {
           rules.push(['would be from before the start', -100]);
           step.why = `It would count as recorded before ${day(st.album.start_date!)}.`;
-        } else if (step.kind === 'mix' || step.kind === 'decide') rules.push(['can wait for the start', -30]);
+        } else if (step.kind === 'rough' || step.kind === 'mix' || step.kind === 'decide') rules.push(['can wait for the start', -30]);
         else rules.push(['getting ready for the start', step.kind === 'practise' ? 0 : step.kind === 'tracks' ? 6 : 10]);
       } else {
         if (step.kind === 'take') rules.push(['recording', 12]);
@@ -311,6 +316,23 @@ export function choose(x: Situation): Choice {
         add(`start:t${t.id}`, st, { id: 0, title: t.title || 'An untitled track' }, step, estimate('start', 0), begin, { track: t.id });
       }
       if (st.toStart && x.ideas.length) offerIdea(`${st.toStart > 1 ? `${title} needs ${st.toStart} more songs` : `${title} needs one more song`}, and ${x.ideas.length === 1 ? 'this idea is' : `${x.ideas.length} ideas are`} waiting.`, st, [...begin, ['it has a beginning', 8]]);
+    }
+    // The album itself, once its songs are mixed: making them sit together, then the files.
+    const mixed = st.album.tracks.filter((t) => t.song?.mix);
+    if (online && mixed.length > 1) {
+      const f = albumFinish(st.album);
+      const todo = mixed.filter((t) => masterState(f, t) !== 'ok').length;
+      const unmixed = st.album.tracks.length - mixed.length;
+      const rules: [string, number][] = [['finishing the album', Math.round(30 * st.push)], ...(unmixed ? ([['songs still to mix', -25]] as [string, number][]) : ([['every song is mixed', 25]] as [string, number][]))];
+      const all = unmixed ? `${mixed.length} of its songs have a mixdown.` : 'Every song has a mixdown.';
+      if (todo) {
+        open++;
+        const again = todo < mixed.length;
+        add(`master:a${id}`, st, null, { kind: 'master', what: again ? `Master ${count(todo, 'song')} again` : 'Master the album', why: again ? `${todo === 1 ? 'One has' : `${todo} have`} changed, or ${todo === 1 ? 'isn’t' : 'aren’t'} mastered yet.` : `${all} This makes them sound like one record.`, loud: false }, estimate('master', 0), rules);
+      } else if (!unmixed) {
+        open++;
+        add(`export:a${id}`, st, null, { kind: 'export', what: 'Make the album’s files', why: 'Every song is mastered. This makes the zip, and the one MP3 to send.', loud: false }, estimate('export', 0), rules);
+      }
     }
     // Enough ideas for the songs that are missing: use those first.
     if (!x.quiet && st.toStart > 2 * x.ideas.length) add(`noodle:a${id}`, st, null, { ...NOODLE, why: `${why} It listens, and keeps the good bits.` }, estimate('noodle', 0), begin);
@@ -344,16 +366,22 @@ export function choose(x: Situation): Choice {
   if (!x.quiet && ![...out.values()].some((s) => s.kind === 'noodle')) add('noodle', null, null, { ...NOODLE, why: 'It listens while you play, and keeps the good bits.' }, estimate('noodle', 0), [['no song asks for it', -25]]);
   if (online && ![...out.values()].some((s) => s.kind === 'new')) add('new', null, null, { ...NEW, why: 'Pick a key and tap some chords, or jot some words.' }, estimate('new', 0), x.quiet ? loose : [['no song asks for it', -25]]);
 
-  // Best first; a song already in the list steps back a little for another.
+  // Best first; a song already in the list steps back a little for another,
+  // and after four of a kind come the others that need doing (starting
+  // something new isn't one), or ten mixed songs would hide them.
   const list: Suggestion[] = [];
   const rest = [...out.values()];
   const seen = new Map<number, number>();
+  const kinds = new Map<StepKind, number>();
+  const like = (s: Suggestion) => (s.kind === 'rough' ? 'mix' : s.kind);
+  const enough = (s: Suggestion) => (s.kind === 'noodle' || s.kind === 'new' ? [...kinds.values()].some((n) => n >= 4) : (kinds.get(like(s)) ?? 0) >= 4);
   while (rest.length) {
-    const at = (s: Suggestion) => s.score - 12 * (seen.get(s.song?.id ?? 0) ?? 0);
+    const at = (s: Suggestion) => s.score - 12 * (seen.get(s.song?.id ?? 0) ?? 0) - (enough(s) ? 100 : 0);
     let b = 0;
     for (let i = 1; i < rest.length; i++) if (at(rest[i]) > at(rest[b])) b = i;
     const [s] = rest.splice(b, 1);
     if (s.song?.id) seen.set(s.song.id, (seen.get(s.song.id) ?? 0) + 1);
+    kinds.set(like(s), (kinds.get(like(s)) ?? 0) + 1);
     list.push(s);
   }
   return { list, nothing };
@@ -378,10 +406,11 @@ function inARow(history: PastSession[], song: number | null, kind: StepKind, now
 }
 
 /** Where it starts: the exact place. (A placeholder has to become a draft first.) */
-export function landing(s: Pick<Suggestion, 'kind' | 'song' | 'part' | 'idea'>, song = s.song?.id): string {
+export function landing(s: Pick<Suggestion, 'kind' | 'song' | 'part' | 'idea'> & { album?: Pick<NonNullable<Suggestion['album']>, 'id'> | null }, song = s.song?.id): string {
   if (s.kind === 'noodle') return '/write/noodle';
   if (s.kind === 'new') return '/write?new=1';
   if (s.kind === 'idea') return `/write?draft=${s.idea}`;
+  if (s.kind === 'master' || s.kind === 'export') return `/write/albums/${s.album!.id}?go=finish`;
   if (s.kind === 'take' && s.part) return `/write/${song}?tracking=1&part=${encodeURIComponent(s.part.id)}`;
   return `/write/${song}?go=${s.kind === 'take' ? 'tracks' : s.kind === 'start' ? 'chords' : s.kind}`;
 }

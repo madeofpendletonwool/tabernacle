@@ -32,6 +32,8 @@ Chords, tabs, setlists, bands, and a songwriting studio, in one small server.</p
 - **An arranger, a tab editor and an 8-track recorder**, with takes, comping, a mixer, amps and
   effects. Export MIDI, Guitar Pro, MusicXML, stems, WAV and MP3.
 - **Record the parts** hands-free, from a foot pedal.
+- **Rough mix and mastering**: one press for a starting mix, one for songs that sound like one record,
+  and one for the album's files. Plain rules, on your own device.
 - **Albums**: a board of what's left to do, a map of the running order, and sound templates.
   Made for finishing a record in a month, like the [RPM Challenge](https://rpmchallenge.com).
 

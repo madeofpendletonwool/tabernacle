@@ -46,6 +46,18 @@ describe('merging two versions of a song', () => {
     expect([fields.title, fields.bpm, S(fields, 'c1').name]).toEqual(['Mine', 120, 'Hook']);
   });
 
+  it('what a rough mix set goes with whoever made one, and never asks', () => {
+    const base = song();
+    const mine = edit(base, (f) => (f.structure.rough = { tracks: { t1: { vol: 0.8 } } }), (f) => (f.structure.tracks![0].vol = 0.8));
+    const other = edit(base, (f) => (f.structure.rough = { tracks: { t1: { vol: 0.5 } } }));
+    const words = edit(base, (f) => (S(f, 'v1').lyrics[0].text = 'first words'));
+    expect(mergeFields(base, mine, words).fields.structure.rough).toEqual({ tracks: { t1: { vol: 0.8 } } });
+    expect(mergeFields(base, words, other).fields.structure.rough).toEqual({ tracks: { t1: { vol: 0.5 } } });
+    const both = mergeFields(base, mine, other);
+    expect(both.clashes).toEqual([]);
+    expect(both.fields.structure.rough).toEqual({ tracks: { t1: { vol: 0.8 } } });
+  });
+
   it('one line, changed by both: mine is in, theirs is there to take', () => {
     const base = song();
     const mine = edit(base, (f) => (S(f, 'c1').lyrics[1].text = 'we ran all night'));

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { choose, landing, type Situation } from './choose';
+import { settingsKey } from '../album/master';
 import { AT, T, band, done, draft, facts, past, plan, rpm, song } from './fixtures';
 
 const base: Situation = { now: new Date(2027, 0, 5, 20), minutes: 25, quiet: false, albums: [], drafts: [], ideas: [] };
@@ -37,7 +38,7 @@ describe('a whole album', () => {
   it('mid-month and behind: finishes what’s nearest', () => {
     const albums = [rpm([done('Paper Boats'), song('Tin Roof', AT.arranged), song('River Lights', AT.noBass), song('Low Tide', AT.recorded), song('Old Coat', AT.halfWritten), ...plans()])];
     expect(says({ now: feb(15), albums })).toBe('River Lights: Record the bass. It’s the only part missing. After that it’s ready to mix. 9 songs to finish, 14 days left.');
-    expect(says({ now: feb(15), albums, quiet: true })).toMatch(/^Low Tide: Mix it down\. Every part is recorded\./);
+    expect(says({ now: feb(15), albums, quiet: true })).toMatch(/^Low Tide: Make a rough mix\. Every part is recorded\./);
   });
   it('last two days: finishes, and starts nothing', () => {
     const tracks = [...'ABCDEF'].map((t) => done(t)).concat(song('River Lights', AT.mixed), song('Low Tide', AT.recorded), song('Corner Shop', AT.noBass), song('Tin Roof', AT.arranged), song('Night Bus', AT.halfWritten), plan('Waltz'));
@@ -56,10 +57,38 @@ describe('a whole album', () => {
     expect(says({ now: feb(10), albums: near(true), quiet: true })).toMatch(/plugs straight in \(its amp is on\), so headphones will do/);
     expect(all({ now: feb(10), albums: near(), quiet: true }).list.some((s) => s.kind === 'take')).toBe(false);
   });
+  it('everything mixed: masters it, then makes the files', () => {
+    const f = { loudness: 'even', quiet: true, tone: true } as const;
+    const tracks = Array.from({ length: 10 }, (_, i) => song(`Song ${i + 1}`, AT.mixed, { stage: 'done', mix: { uid: `mix0000${i}`, url: '', mime: 'audio/flac', size: 1, duration_ms: 1000, created_at: '' } }));
+    expect(says({ now: feb(27), albums: [rpm(tracks)], quiet: true })).toMatch(/^-: Master the album\. Every song has a mixdown\./);
+    expect(all({ now: feb(27), albums: [rpm(tracks)], online: false }).list.some((s) => s.kind === 'master')).toBe(false);
+    for (const t of tracks) t.master = { mix: t.song!.mix!.uid, heard: null as never, result: { key: settingsKey(f, t) } as never };
+    expect(says({ now: feb(27), albums: [rpm(tracks)] })).toMatch(/^-: Make the album’s files\./);
+    tracks[3].master!.mix = 'before';
+    expect(says({ now: feb(27), albums: [rpm(tracks)] })).toMatch(/^-: Master 1 song again\. One has changed/);
+    // Songs come first while some aren't mixed.
+    expect(says({ now: feb(20), albums: [rpm([...tracks, song('Low Tide', AT.rough)])], quiet: true })).toMatch(/^Low Tide: Mix it down\. It has a rough mix/);
+  });
+  it('ten songs that need the same thing don’t hide the rest', () => {
+    const mix = (i: number) => ({ uid: `mix0000${i}`, url: '', mime: 'audio/flac', size: 1, duration_ms: 1000, created_at: '' });
+    const mixed = Array.from({ length: 10 }, (_, i) => song(`Song ${i + 1}`, AT.mixed, { mix: mix(i) }));
+    const shown = (tracks: typeof mixed) => all({ now: feb(20), albums: [rpm(tracks)], quiet: true }).list.slice(0, 8).map((s) => s.kind);
+    expect(shown(mixed)).toContain('master');
+    expect(shown([...mixed, song('Low Tide', AT.rough)])).toContain('mix');
+  });
+  it('a mix that changed after its mixdown: mixes it down again, even a song called done', () => {
+    const f = { ...AT.mixed, mixed: 'changed' } as const;
+    expect(says({ now: feb(20), albums: [rpm([song('Low Tide', f)])], quiet: true })).toMatch(/^Low Tide: Mix it down again\. The mix has changed since the last mixdown\./);
+    for (const stage of ['done', 'mixed'] as const) {
+      const { list } = all({ now: feb(20), albums: [rpm([song('Low Tide', f, { stage })])], quiet: true });
+      expect(list.filter((s) => s.song?.id).map((s) => s.what)).toEqual(['Mix it down again']);
+    }
+    expect(all({ now: feb(20), albums: [rpm([song('Low Tide', { ...f, mixed: 'same' }, { stage: 'done' })])] }).list.some((s) => s.kind === 'mix')).toBe(false);
+  });
   it('everything recorded: mixes', () => {
     const albums = [rpm(Array.from({ length: 10 }, (_, i) => song(`Song ${i + 1}`, AT.recorded)))];
-    expect(all({ now: feb(20), albums }).list.slice(0, 10).every((s) => s.kind === 'mix')).toBe(true);
-    expect(says({ now: feb(20), albums })).toBe('Song 1: Mix it down. Every part is recorded.');
+    expect(all({ now: feb(20), albums }).list.slice(0, 10).every((s) => s.kind === 'rough')).toBe(true);
+    expect(says({ now: feb(20), albums })).toBe('Song 1: Make a rough mix. Every part is recorded. One press sets the levels, and the rest is yours to change.');
   });
   it('an empty album, nothing at all, all done: says so, with something to do anyway', () => {
     expect(all({ albums: [rpm([])] }).nothing).toBe('There are no songs yet.');
@@ -90,7 +119,7 @@ describe('without an album, or several', () => {
   it('takes the draft on this device over the album’s older copy', () => {
     const t = song('River Lights', AT.noBass);
     const d = draft('River Lights', AT.recorded, { id: t.song!.id });
-    expect(says({ now: feb(10), albums: [rpm([t])], drafts: [d] })).toMatch(/^River Lights: Mix it down/);
+    expect(says({ now: feb(10), albums: [rpm([t])], drafts: [d] })).toMatch(/^River Lights: Make a rough mix/);
   });
   it('leaves out what can’t be changed, and songs not written here', () => {
     const albums = [rpm([song('Theirs', AT.noBass, { access: 'view' }), song('Tab', AT.noBass, { written: false, facts: null })])];
@@ -152,5 +181,7 @@ it('starts at the exact place', () => {
   expect(landing({ kind: 'take', song: s })).toBe('/write/7?go=tracks');
   expect(landing({ kind: 'words', song: s })).toBe('/write/7?go=words');
   expect(landing({ kind: 'start', song: null }, 9)).toBe('/write/9?go=chords');
+  expect(landing({ kind: 'rough', song: s })).toBe('/write/7?go=rough');
+  expect(landing({ kind: 'master', song: null, album: { id: 4 } })).toBe('/write/albums/4?go=finish');
   expect(landing({ kind: 'idea', song: null, idea: 3 })).toBe('/write?draft=3');
 });

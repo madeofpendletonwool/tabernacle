@@ -52,7 +52,7 @@
   import { change } from '../lib/write/session/done';
   import { session } from '../lib/write/session/session.svelte';
   import { loadLeft, saveLeft } from '../lib/write/studio/tracking';
-  import { songStage } from '../lib/write/album/stage';
+  import { songStage, STALE_MIX, staleMix } from '../lib/write/album/stage';
   import { applyTemplate } from '../lib/write/album/template';
   import type { SoundTemplate } from '../lib/write/album/types';
   import { kindLabel, sourceOf, type Clip, type DraftComment, type DraftFields, type Section, type SectionKind, type TrackKind } from '../lib/write/types';
@@ -261,6 +261,7 @@
   let studioLoading: Promise<void> | null = null;
   let gone = false;
   let mixdown = $state(false);
+  let roughing = $state(false);
   let mixerOpen = $state(false);
   // Recording the parts one after another, full screen. In the address, so a reload comes back to it.
   let tracking = $state(false);
@@ -306,7 +307,7 @@
   });
 
   let f = $derived(doc?.fields);
-  let facts = $derived(f && doc ? factsOfDraft(doc.meta, f.structure) : null);
+  let facts = $derived(f && doc ? factsOfDraft(doc.meta, f) : null);
   let stage = $derived(f && facts ? songStage({ stage: f.stage, facts }) : null);
   let sections = $derived(f?.structure.sections ?? []);
   let beats = $derived(beatsPerBar(f?.time_signature));
@@ -353,11 +354,12 @@
       });
   });
   function land(go: string) {
-    tracking = mixdown = sounding = briefing = false;
+    tracking = mixdown = roughing = sounding = briefing = false;
     router.go(`/write/${draftId}`, true);
-    const arranging = ['arrange', 'tracks', 'mix', 'listen', 'practise'].includes(go);
+    const arranging = ['arrange', 'tracks', 'rough', 'mix', 'listen', 'practise'].includes(go);
     view = arranging ? 'arrange' : 'write';
-    if (go === 'mix') mixerOpen = true;
+    if (go === 'mix' || go === 'rough') mixerOpen = true;
+    if (go === 'rough' && !readOnly) void openStudio().then(() => (roughing = true));
     if (go === 'tracks' && !f!.structure.tracks?.length && !readOnly) sounding = true;
     if (arranging) return;
     if (go === 'words' || go === 'chords') {
@@ -934,7 +936,7 @@
 <svelte:window onkeydown={onkey} onpointerdown={() => (pressed = true)} onpointerup={letGo} onpointercancel={letGo} onfocusout={() => setTimeout(() => doc?.settle())} />
 
 {#snippet mixer()}
-  {#if ui && studio}<ui.Mixer {studio} {readOnly} />{/if}
+  {#if ui && studio}<ui.Mixer {studio} {readOnly} onrough={() => (roughing = true)} onmixdown={() => (mixdown = true)} />{/if}
 {/snippet}
 {#snippet record_()}
   {#if ui && studio}
@@ -1037,6 +1039,7 @@
       <div class="mix">
         <Icon name="music" size={14} />
         <span><b>Mixdown</b> <span class="muted small">{ago(doc.meta.mix.created_at)}{doc.meta.mix.by && doc.meta.mix.by.id !== doc.meta.owner.id ? ` · ${personName(doc.meta.mix.by)}` : ''}</span></span>
+        {#if facts && staleMix(facts)}<span class="small stale">{STALE_MIX[staleMix(facts) || 'changed']}</span>{/if}
         <audio controls preload="none" src={doc.meta.mix.url} onplay={() => jam.owner === id && stopJam()}></audio>
       </div>
     {/if}
@@ -1138,7 +1141,7 @@
           {map}
           {playing}
           {readOnly}
-          active={view === 'arrange' && !tracking && !mixdown && !listenFor && !sharing && !importFor && !sounding && !briefing}
+          active={view === 'arrange' && !tracking && !mixdown && !roughing && !listenFor && !sharing && !importFor && !sounding && !briefing}
           {exporting}
           onplay={(from) => play(from)}
           onstop={stopJam}
@@ -1329,6 +1332,17 @@
     </div>
   </div>
 
+  {#if ui && studio && roughing}
+    <ui.RoughMix
+      {studio}
+      {source}
+      onclose={() => (roughing = false)}
+      onmixdown={() => {
+        roughing = false;
+        mixdown = true;
+      }}
+    />
+  {/if}
   {#if ui && studio && mixdown}
     <ui.Mixdown {studio} {source} {readOnly} onclose={() => (mixdown = false)} />
   {/if}
@@ -1450,10 +1464,14 @@
     border-radius: 12px;
     background: var(--surface);
     font-size: 13px;
+    flex-wrap: wrap;
+  }
+  .mix .stale {
+    color: var(--accent);
   }
   .mix audio {
     height: 32px;
-    flex: 1;
+    flex: 1 1 220px;
     min-width: 0;
     max-width: 460px;
   }

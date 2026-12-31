@@ -69,6 +69,11 @@ type SongFacts struct {
 	Takes []string `json:"takes"`
 	Last  string   `json:"last"`
 	Mix   string   `json:"mix"`
+	// Rough: its levels have been set by a rough mix.
+	Rough bool `json:"rough"`
+	// Mixed: the song still plays what the mixdown was made from ("same"),
+	// or doesn't ("changed"); "" when there's no telling (mixprint.go).
+	Mixed string `json:"mixed,omitempty"`
 }
 
 // FactTrack is an audio track, and how many regions are heard on it. Unused:
@@ -94,11 +99,15 @@ type takeTimes struct {
 type takeDates struct {
 	at  map[string]takeTimes
 	mix string
+	// print: what the mixdown was made from.
+	print string
+	// file is the mixdown itself.
+	file *AlbumMix
 }
 
 // takeDates of every song the user has written or been shown.
 func (s *Store) takeDates(user int64) (map[int64]takeDates, error) {
-	rows, err := s.db.Query(`SELECT t.song_id, t.uid, t.kind, COALESCE(t.recorded_at, t.created_at), t.created_at FROM draft_takes t JOIN songs s ON s.id = t.song_id
+	rows, err := s.db.Query(`SELECT t.song_id, t.uid, t.kind, COALESCE(t.recorded_at, t.created_at), t.created_at, t.id, t.sha256, t.mime, t.size, t.duration_ms, t.print FROM draft_takes t JOIN songs s ON s.id = t.song_id
 		WHERE t.deleted_at IS NULL AND (s.owner_id = @u OR s.id IN `+songsSharedMaybe+`) ORDER BY t.id`, sql.Named("u", user))
 	if err != nil {
 		return nil, err
@@ -107,9 +116,11 @@ func (s *Store) takeDates(user int64) (map[int64]takeDates, error) {
 	out := map[int64]takeDates{}
 	for rows.Next() {
 		var song int64
-		var uid, kind string
+		var uid, kind, sha, print string
 		var at takeTimes
-		if err := rows.Scan(&song, &uid, &kind, &at.Made, &at.Came); err != nil {
+		var id int64
+		var m AlbumMix
+		if err := rows.Scan(&song, &uid, &kind, &at.Made, &at.Came, &id, &sha, &m.Mime, &m.Size, &m.DurationMS, &print); err != nil {
 			return nil, err
 		}
 		d, ok := out[song]
@@ -117,7 +128,9 @@ func (s *Store) takeDates(user int64) (map[int64]takeDates, error) {
 			d.at = map[string]takeTimes{}
 		}
 		if kind == "mix" {
-			d.mix = at.Came
+			d.mix, d.print = at.Came, print
+			m.UID, m.CreatedAt, m.URL = uid, at.Came, takeURL(id, sha)
+			d.file = &m
 		} else {
 			d.at[uid] = at
 		}
@@ -128,9 +141,9 @@ func (s *Store) takeDates(user int64) (map[int64]takeDates, error) {
 
 var wordKinds = map[string]bool{"verse": true, "prechorus": true, "chorus": true, "bridge": true}
 
-func songFacts(st *DraftStructure, takes takeDates) SongFacts {
+func songFacts(st *DraftStructure, takes takeDates, as playedAs) SongFacts {
 	f := SongFacts{NoChords: []string{}, NoWords: []string{}, Tracks: []FactTrack{}, Takes: []string{},
-		Bars: totalBars(st), Arranged: len(st.Arrangement) > 0, Mix: takes.mix}
+		Bars: totalBars(st), Arranged: len(st.Arrangement) > 0, Mix: takes.mix, Rough: st.Rough != nil, Mixed: mixedAs(takes.print, st, as)}
 	for i := range st.Sections {
 		sec := &st.Sections[i]
 		if sec.Of != "" {
@@ -218,6 +231,9 @@ type Album struct {
 	CreatedAt  string       `json:"created_at"`
 	UpdatedAt  string       `json:"updated_at"`
 	Tracks     []AlbumTrack `json:"tracks"`
+	// Finishing it (albumfinish.go).
+	Finish *AlbumFinish `json:"finish"`
+	Cover  *AlbumCover  `json:"cover"`
 }
 
 // AlbumRef is something to listen to: words, or a song in the library.
@@ -249,6 +265,9 @@ type AlbumTrack struct {
 	Mood   string     `json:"mood"`
 	// Stage, for a song not written here (one that is has its own).
 	Stage string `json:"stage"`
+	// What's been set for its master, and the master (albumfinish.go).
+	Finish *TrackFinish `json:"finish"`
+	Master *TrackMaster `json:"master"`
 }
 
 type AlbumSong struct {
@@ -269,10 +288,13 @@ type AlbumSong struct {
 	Written bool       `json:"written"`
 	Stage   string     `json:"stage"`
 	Facts   *SongFacts `json:"facts"`
+	// Mix is its latest mixdown.
+	Mix *AlbumMix `json:"mix"`
 }
 
 const albumCols = `a.id, a.title, a.artist, a.preset, a.start_date, a.deadline, a.goal_min, a.goal_max, a.goal_sec,
-	a.theme, a.rules, a.words, a.dismissed, a.template_id, a.archived, a.created_at, a.updated_at`
+	a.theme, a.rules, a.words, a.dismissed, a.template_id, a.archived, a.created_at, a.updated_at, a.finish,
+	(SELECT sha256 FROM album_covers c WHERE c.album_id = a.id), (SELECT size FROM album_covers c WHERE c.album_id = a.id)`
 
 // Albums: the person's own, the one they're on first (nearest deadline
 // still ahead, or just past), then the last changed; put away ones last.
@@ -313,9 +335,12 @@ func (s *Store) albums(user, only int64, limit int) ([]Album, error) {
 	out := []Album{}
 	for rows.Next() {
 		var a Album
-		var rules, words, dismissed string
+		var rules, words, dismissed, finish string
+		var cover *string
+		var coverSize *int64
 		if err := rows.Scan(&a.ID, &a.Title, &a.Artist, &a.Preset, &a.StartDate, &a.Deadline, &a.Goal.Min, &a.Goal.Max, &a.Goal.Sec,
-			&a.Theme, &rules, &words, &dismissed, &a.TemplateID, &a.Archived, &a.CreatedAt, &a.UpdatedAt); err != nil {
+			&a.Theme, &rules, &words, &dismissed, &a.TemplateID, &a.Archived, &a.CreatedAt, &a.UpdatedAt,
+			&finish, &cover, &coverSize); err != nil {
 			return nil, err
 		}
 		a.Rules, a.Words, a.Dismissed = []string{}, []string{}, []string{}
@@ -323,6 +348,10 @@ func (s *Store) albums(user, only int64, limit int) ([]Album, error) {
 		json.Unmarshal([]byte(words), &a.Words)
 		json.Unmarshal([]byte(dismissed), &a.Dismissed)
 		a.Refs, a.Tracks = []AlbumRef{}, []AlbumTrack{}
+		a.Finish = stored[AlbumFinish](finish)
+		if cover != nil {
+			a.Cover = &AlbumCover{URL: coverURL(a.ID, *cover), Size: *coverSize}
+		}
 		out = append(out, a)
 	}
 	rows.Close()
@@ -343,9 +372,9 @@ func (s *Store) albums(user, only int64, limit int) ([]Album, error) {
 
 func (s *Store) fillAlbum(user int64, a *Album, takes map[int64]takeDates) error {
 	args := []any{sql.Named("u", user), sql.Named("a", a.ID)}
-	rows, err := s.db.Query(`SELECT t.id, t.title, t.note, t.song_key, t.bpm, t.energy, t.mood, t.stage, t.song_id,
+	rows, err := s.db.Query(`SELECT t.id, t.title, t.note, t.song_key, t.bpm, t.energy, t.mood, t.stage, t.finish, t.master, t.song_id,
 		s.id, s.title, s.artist, s.song_key, s.capo, s.tuning, s.tuning_name, s.bpm, s.time_signature, s.duration_sec, s.draft,
-		`+songAccessCase+`, d.stage, d.structure
+		`+songAccessCase+`, d.stage, d.feel, d.structure
 		FROM album_tracks t LEFT JOIN songs s ON s.id = t.song_id AND `+songVisible+`
 		LEFT JOIN song_drafts d ON d.song_id = s.id WHERE t.album_id = @a ORDER BY t.position, t.id`, args...)
 	if err != nil {
@@ -355,17 +384,22 @@ func (s *Store) fillAlbum(user int64, a *Album, takes map[int64]takeDates) error
 	for rows.Next() {
 		var t AlbumTrack
 		var songID, seen sql.NullInt64
+		var finish, master string
 		var x struct {
-			title, artist, key, tuning, tuningName, ts, access, stage, structure sql.NullString
-			capo                                                                 sql.NullInt64
-			draft                                                                sql.NullBool
-			bpm                                                                  *float64
-			dur                                                                  *int
+			title, artist, key, tuning, tuningName, ts, access, stage, feel, structure sql.NullString
+			capo                                                                       sql.NullInt64
+			draft                                                                      sql.NullBool
+			bpm                                                                        *float64
+			dur                                                                        *int
 		}
-		if err := rows.Scan(&t.ID, &t.Title, &t.Note, &t.Key, &t.BPM, &t.Energy, &t.Mood, &t.Stage, &songID,
+		if err := rows.Scan(&t.ID, &t.Title, &t.Note, &t.Key, &t.BPM, &t.Energy, &t.Mood, &t.Stage, &finish, &master, &songID,
 			&seen, &x.title, &x.artist, &x.key, &x.capo, &x.tuning, &x.tuningName, &x.bpm, &x.ts, &x.dur, &x.draft,
-			&x.access, &x.stage, &x.structure); err != nil {
+			&x.access, &x.stage, &x.feel, &x.structure); err != nil {
 			return err
+		}
+		t.Finish = stored[TrackFinish](finish)
+		if seen.Valid {
+			t.Master = stored[TrackMaster](master)
 		}
 		if songID.Valid {
 			// What was planned for it is behind it.
@@ -382,8 +416,8 @@ func (s *Store) fillAlbum(user int64, a *Album, takes map[int64]takeDates) error
 				if err != nil {
 					return err
 				}
-				f := songFacts(&st, takes[seen.Int64])
-				t.Song.Facts = &f
+				f := songFacts(&st, takes[seen.Int64], playedAs{BPM: x.bpm, TimeSignature: x.ts.String, Feel: x.feel.String, Capo: int(x.capo.Int64)})
+				t.Song.Facts, t.Song.Mix = &f, takes[seen.Int64].file
 			}
 		}
 		a.Tracks = append(a.Tracks, t)
@@ -438,6 +472,8 @@ type AlbumInput struct {
 	Undismiss  bool     `json:"undismiss"` // show every observation again
 	TemplateID OptInt64 `json:"template_id"`
 	Archived   *bool    `json:"archived"`
+	// Finish as in Album (null: as if never set).
+	Finish json.RawMessage `json:"finish"`
 }
 
 // OptInt64 is a nullable id in a patch.
@@ -619,6 +655,13 @@ func (in *AlbumInput) set(tx *sql.Tx, user int64, cur *Album, c *setter) error {
 	if in.Archived != nil {
 		c.add("archived", *in.Archived)
 	}
+	if in.Finish != nil {
+		v, err := checked[AlbumFinish](in.Finish)
+		if err != nil {
+			return err
+		}
+		c.add("finish", v)
+	}
 	return nil
 }
 
@@ -760,6 +803,9 @@ type AlbumTrackInput struct {
 	Mood     *string  `json:"mood"`
 	Stage    *string  `json:"stage"`
 	Position *int     `json:"position"` // adding: where (default: last)
+	// As in AlbumTrack (null: gone).
+	Finish json.RawMessage `json:"finish"`
+	Master json.RawMessage `json:"master"`
 }
 
 func (in *AlbumTrackInput) set(c *setter) error {
@@ -802,6 +848,20 @@ func (in *AlbumTrackInput) set(c *setter) error {
 			return userError("stage must be idea, written, arranged, tracked, mixed or done")
 		}
 		c.add("stage", *in.Stage)
+	}
+	if in.Finish != nil {
+		v, err := checked[TrackFinish](in.Finish)
+		if err != nil {
+			return err
+		}
+		c.add("finish", v)
+	}
+	if in.Master != nil {
+		v, err := checked[TrackMaster](in.Master)
+		if err != nil {
+			return err
+		}
+		c.add("master", v)
 	}
 	return nil
 }
@@ -1144,6 +1204,7 @@ func one(res sql.Result, err error) error {
 // ---- HTTP ----
 
 func (a *API) registerAlbums(mux *http.ServeMux) {
+	a.registerAlbumFinish(mux)
 	mux.HandleFunc("GET /api/albums", func(w http.ResponseWriter, r *http.Request) {
 		list, err := a.store.Albums(uid(r))
 		if err != nil {

@@ -34,15 +34,23 @@ const sung = (f: SongFacts) => !f.lines || f.tracks.some((t) => t.kind === 'voca
  */
 const recorded = (f: SongFacts) => heard(f).length + (f.tracks.some((t) => t.unused) ? 1 : 0) > 1 && heard(f).length > 0 && !empty(f).length && sung(f);
 
-/** The mixdown was made after the last take that's in the song (by when both reached the server). */
-const mixIsCurrent = (f: SongFacts) => {
+/**
+ * Why a song's mixdown isn't what it plays any more: it's been recorded on
+ * since, or the mix has changed ('' = it's current, or there is none). What
+ * it was made from decides (print.ts). One that doesn't say is current when
+ * it's newer than the last take in the song (by when both reached the server).
+ */
+export function staleMix(f: SongFacts): '' | 'recorded' | 'changed' {
+  if (!f.mix || f.mixed === 'same') return '';
   const last = f.last || f.takes[f.takes.length - 1];
-  return !!f.mix && (!last || Date.parse(f.mix) >= Date.parse(last));
-};
+  if (last && Date.parse(f.mix) < Date.parse(last)) return 'recorded';
+  return f.mixed === 'changed' ? 'changed' : '';
+}
+export const STALE_MIX = { recorded: 'Recorded on since the last mixdown', changed: 'The mix has changed since the last mixdown' } as const;
 
 export function suggestStage(f: SongFacts): RealStage {
   // (No words at all, and all recorded: an instrumental.)
-  if (recorded(f) && (!f.lines || !f.no_words.length)) return mixIsCurrent(f) ? 'mixed' : 'tracked';
+  if (recorded(f) && (!f.lines || !f.no_words.length)) return f.mix && !staleMix(f) ? 'mixed' : 'tracked';
   if (f.sections > 1 && !f.no_chords.length && f.lines && !f.no_words.length) return f.arranged ? 'arranged' : 'written';
   return 'idea';
 }
@@ -79,8 +87,8 @@ export function missing(f: SongFacts, song: { key: string; bpm: number | null })
     const names = empty(f).map((t) => (t.name || t.kind).toLowerCase());
     if (f.lines && !f.tracks.some((t) => t.kind === 'vocal')) names.push('vocal');
     if (names.length) add('takes', 'tracked', names.length > 3 ? `${names.length} tracks without a take` : `no ${list(names)} take`);
-    if (!f.mix) add('mixdown', 'mixed', 'no mixdown');
-    else if (!mixIsCurrent(f)) add('old-mixdown', 'mixed', 'the mixdown is older than the last take');
+    if (!f.mix) add('mixdown', 'mixed', f.rough ? 'a rough mix, but no mixdown' : 'no mixdown');
+    else if (staleMix(f)) add('old-mixdown', 'mixed', staleMix(f) === 'changed' ? 'the mix has changed since the mixdown' : 'the mixdown is older than the last take');
   }
   return out;
 }
@@ -105,10 +113,10 @@ export function trackStage(t: AlbumTrack): TrackStage {
   return songStage(t.song.written ? t.song : { stage: t.stage, facts: null });
 }
 
-/** What stands between a song written here and the stages after the one it's at. */
+/** What stands between a song written here and the stages after the one it's at. (An old mixdown is worth knowing about even when it was called done.) */
 export function songMissing(song: Staged & { key: string; bpm: number | null }): Missing[] {
   const { stage } = songStage(song);
-  return !song.facts || stage === 'done' ? [] : missing(song.facts, song).filter((m) => stageRank(m.stage) > stageRank(stage));
+  return !song.facts ? [] : missing(song.facts, song).filter((m) => stageRank(m.stage) > stageRank(stage) || m.code === 'old-mixdown');
 }
 export const trackMissing = (t: AlbumTrack): Missing[] => (t.song ? songMissing(t.song) : []);
 

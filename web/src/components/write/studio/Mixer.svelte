@@ -13,7 +13,7 @@
   import { parseTimeSig } from '../../../lib/strum';
   import { PARTS, type JamPart, type MixSettings, type PartName } from '../../../lib/write/types';
 
-  let { studio, readOnly }: { studio: Studio; readOnly: boolean } = $props();
+  let { studio, readOnly, onrough, onmixdown }: { studio: Studio; readOnly: boolean; /** Make a rough mix. */ onrough?: () => void; /** Mix it down to a file. */ onmixdown?: () => void } = $props();
   let doc = $derived(studio.doc);
   let settings = $derived(doc.fields.structure.jam ?? defaultJam());
   let ts = $derived(parseTimeSig(doc.fields.time_signature));
@@ -48,6 +48,13 @@
 {/snippet}
 
 <div class="mixer" class:phone={chrome.phone} role="group" aria-label="Mixer">
+  {#if onrough && !readOnly && studio.tracks.some((t) => t.regions.length)}
+    <div class="rough">
+      <button class="btn" onclick={onrough}><Icon name="wand" size={14} /> Rough mix</button>
+      <span class="muted">{doc.fields.structure.rough ? 'Made. Change anything you like, or make it again after recording more.' : 'Sets starting levels, places and light effects from what you recorded.'}</span>
+      {#if onmixdown}<button class="btn down" onclick={onmixdown}><Icon name="disc" size={14} /> Mix it down</button>{/if}
+    </div>
+  {/if}
   <div class="strips">
     {#each studio.tracks as t, i (t.id)}
       {@const name = trackName(t, i)}
@@ -142,6 +149,16 @@
     padding: 4px 4px 10px;
     max-height: 62vh;
     overflow: auto;
+  }
+  .rough {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    font-size: 12.5px;
+  }
+  .rough .muted {
+    flex: 1 1 200px;
   }
   .strips {
     display: flex;

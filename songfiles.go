@@ -539,14 +539,25 @@ func copySongFile(tx *sql.Tx, owner, from, to int64) error {
 
 var gcMu sync.Mutex
 
+// fileTables hold the hashes of files kept in filesDir: a file goes once
+// none of them names it.
+var fileTables = []string{"song_files", "draft_clips", "draft_takes", "album_covers"}
+
+// fileUsed is SQL for "some table names this file" (h: a column, or a named argument).
+func fileUsed(h string) string {
+	var or []string
+	for _, t := range fileTables {
+		or = append(or, "EXISTS (SELECT 1 FROM "+t+" u WHERE u.sha256 = "+h+")")
+	}
+	return "(" + strings.Join(or, " OR ") + ")"
+}
+
 // collectFiles removes files no song uses any more (queued in file_gc),
 // once they haven't been written or reused for fileGCGrace.
 func (s *Store) collectFiles() (int, error) {
 	gcMu.Lock()
 	defer gcMu.Unlock()
-	rows, err := s.db.Query(`SELECT g.sha256 FROM file_gc g WHERE NOT EXISTS (SELECT 1 FROM song_files f WHERE f.sha256 = g.sha256)
-		AND NOT EXISTS (SELECT 1 FROM draft_clips c WHERE c.sha256 = g.sha256)
-		AND NOT EXISTS (SELECT 1 FROM draft_takes t WHERE t.sha256 = g.sha256) LIMIT 10000`)
+	rows, err := s.db.Query(`SELECT g.sha256 FROM file_gc g WHERE NOT ` + fileUsed("g.sha256") + ` LIMIT 10000`)
 	if err != nil {
 		return 0, err
 	}
@@ -571,9 +582,8 @@ func (s *Store) collectFiles() (int, error) {
 			if time.Since(fi.ModTime()) < fileGCGrace {
 				continue // used lately: maybe by an import in progress
 			}
-			var used int
-			if err := s.db.QueryRow(`SELECT (SELECT COUNT(*) FROM song_files WHERE sha256 = ?) + (SELECT COUNT(*) FROM draft_clips WHERE sha256 = ?)
-				+ (SELECT COUNT(*) FROM draft_takes WHERE sha256 = ?)`, h, h, h).Scan(&used); err != nil || used > 0 {
+			var used bool
+			if err := s.db.QueryRow("SELECT "+fileUsed("@h"), sql.Named("h", h)).Scan(&used); err != nil || used {
 				continue
 			}
 			if err := os.Remove(p); err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -581,14 +591,10 @@ func (s *Store) collectFiles() (int, error) {
 			}
 			removed++
 		}
-		s.db.Exec(`DELETE FROM file_gc WHERE sha256 = ? AND NOT EXISTS (SELECT 1 FROM song_files f WHERE f.sha256 = ?)
-			AND NOT EXISTS (SELECT 1 FROM draft_clips c WHERE c.sha256 = ?)
-			AND NOT EXISTS (SELECT 1 FROM draft_takes t WHERE t.sha256 = ?)`, h, h, h, h)
+		s.db.Exec("DELETE FROM file_gc WHERE sha256 = @h AND NOT "+fileUsed("@h"), sql.Named("h", h))
 	}
 	// Hashes in use again since they were queued.
-	s.db.Exec(`DELETE FROM file_gc WHERE EXISTS (SELECT 1 FROM song_files f WHERE f.sha256 = file_gc.sha256)
-		OR EXISTS (SELECT 1 FROM draft_clips c WHERE c.sha256 = file_gc.sha256)
-		OR EXISTS (SELECT 1 FROM draft_takes t WHERE t.sha256 = file_gc.sha256)`)
+	s.db.Exec("DELETE FROM file_gc WHERE " + fileUsed("file_gc.sha256"))
 	return removed, nil
 }
 
@@ -598,7 +604,7 @@ func (s *Store) sweepOrphanFiles() (int, error) {
 	gcMu.Lock()
 	defer gcMu.Unlock()
 	known := map[string]bool{}
-	rows, err := s.db.Query("SELECT sha256 FROM song_files UNION SELECT sha256 FROM draft_clips UNION SELECT sha256 FROM draft_takes")
+	rows, err := s.db.Query("SELECT sha256 FROM " + strings.Join(fileTables, " UNION SELECT sha256 FROM "))
 	if err != nil {
 		return 0, err
 	}

@@ -770,7 +770,9 @@ func describeTracks(a, b *DraftStructure, add func(string, ...any)) {
 			add("deleted %s", a.Tracks[i].label())
 		}
 	}
-	if mix {
+	if b.Rough != nil && !reflect.DeepEqual(a.Rough, b.Rough) {
+		add("made a rough mix")
+	} else if mix {
 		add("changed the mix")
 	}
 }

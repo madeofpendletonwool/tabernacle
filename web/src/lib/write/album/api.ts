@@ -16,6 +16,8 @@ export const albumApi = {
   dropTrack: (id: number, tid: number) => req<Album>('DELETE', `/api/albums/${id}/tracks/${tid}`),
   start: (id: number, tid: number) => req<Album>('POST', `/api/albums/${id}/tracks/${tid}/start`),
   get: (id: number) => req<Album>('GET', `/api/albums/${id}`),
+  setCover: (id: number, body: Blob) => req<Album>('PUT', `/api/albums/${id}/cover`, undefined, { raw: { body, type: body.type || 'application/octet-stream' }, timeout: 60_000 }),
+  dropCover: (id: number) => req<Album>('DELETE', `/api/albums/${id}/cover`),
 
   templates: () => req<SoundTemplate[]>('GET', '/api/templates'),
   newTemplate: (name: string, setup: SoundSetup) => req<SoundTemplate[]>('POST', '/api/templates', { name, setup }),

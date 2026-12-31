@@ -472,7 +472,7 @@ func (ad *Admin) Stats(ctx context.Context) (Stats, error) {
 	st.Storage.WAL = fileSize(ad.store.path+"-wal") + fileSize(ad.store.path+"-shm")
 	st.Storage.Images = dirSize(ad.store.imageDir())
 	ad.store.db.QueryRow(`SELECT COALESCE(SUM(size), 0) FROM (SELECT MAX(size) AS size FROM
-		(SELECT sha256, size FROM draft_clips UNION ALL SELECT sha256, size FROM draft_takes) GROUP BY sha256)`).Scan(&st.Storage.Audio)
+		(SELECT sha256, size FROM draft_clips UNION ALL SELECT sha256, size FROM draft_takes UNION ALL SELECT sha256, size FROM album_covers) GROUP BY sha256)`).Scan(&st.Storage.Audio)
 	st.Storage.AudioClips = ad.count("SELECT (SELECT COUNT(*) FROM draft_clips) + (SELECT COUNT(*) FROM draft_takes)")
 	st.Storage.AudioQuota = audioQuota()
 	st.Storage.Drafts = ad.count("SELECT COUNT(*) FROM songs WHERE draft = 1")

@@ -11,6 +11,7 @@ import type { FromWorker, ToWorker } from './files';
 import { encodeMp3 } from './mp3';
 import { Peaks, peaksOf, peakStep, toBase64 } from './peaks';
 import type { EncodedTake } from './sync';
+import { wavParts } from './wavout';
 
 interface Appender {
   write(x: Float32Array<ArrayBuffer>): void;
@@ -332,6 +333,12 @@ async function handle(m: ToWorker): Promise<[unknown, Transferable[]?]> {
       const r: EncodedTake = { size: blob.size, sha256: await sha(blob), peaks: toBase64(peaksOf(m.chans, m.rate)), duration_ms: Math.round((m.chans[0].length / m.rate) * 1000), mime: blob.type };
       return [r];
     }
+    case 'finish':
+      for (const f of m.files) {
+        const parts = f.as === 'mp3' ? await encodeMp3(m.chans, m.rate, 320) : f.as === 'wav' ? wavParts(m.chans, m.rate, 16) : encodeFlac(m.chans, m.rate, 24).map((p) => Uint8Array.from(p));
+        await d.put(f.name, new Blob(parts));
+      }
+      return [undefined];
     case 'put':
       return [await d.put(m.name, m.blob)];
     case 'get':

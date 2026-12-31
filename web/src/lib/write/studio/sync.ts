@@ -46,6 +46,8 @@ export interface LocalTake {
   channels: number;
   rate: number;
   rec: TakeRec;
+  /** A mixdown's code for what it was made from (album/print.ts). */
+  print?: string;
   plan?: TakePlan;
   enc?: EncodedTake;
   /** Bytes here (synced: 0 once the audio has been let go). */
@@ -75,7 +77,7 @@ export interface TakeStore {
 }
 
 export interface TakesApi {
-  begin(draft: number, p: { uid: string; kind: 'take' | 'mix'; name: string; rec: TakeRec; part?: PartInput; recorded_at: string; sent_at: string } & Omit<EncodedTake, 'mime'>): Promise<TakeUpload>;
+  begin(draft: number, p: { uid: string; kind: 'take' | 'mix'; name: string; rec: TakeRec; part?: PartInput; print?: string; recorded_at: string; sent_at: string } & Omit<EncodedTake, 'mime'>): Promise<TakeUpload>;
   /** Throws {status, offset?} on a refusal. */
   append(id: number, offset: number, chunk: Blob): Promise<TakeUpload>;
   audio(url: string): Promise<Blob>;
@@ -175,7 +177,7 @@ export class TakeSync {
   }
 
   /** A file that's ready to go as it is (a mixdown; stored under `uid`.bin already). */
-  async add(t: Pick<LocalTake, 'uid' | 'draft' | 'kind' | 'name' | 'channels' | 'rate' | 'rec'>, enc: EncodedTake) {
+  async add(t: Pick<LocalTake, 'uid' | 'draft' | 'kind' | 'name' | 'channels' | 'rate' | 'rec' | 'print'>, enc: EncodedTake) {
     await this.load();
     // One mixdown a draft: an older one that never went up is replaced by this.
     if (t.kind === 'mix') for (const o of this.of(t.draft)) if (o.kind === 'mix' && o.uid !== t.uid) await this.forget(o.uid);
@@ -288,7 +290,7 @@ export class TakeSync {
     const size = this.o.chunk ?? CHUNK;
     try {
       const { mime: _, ...meta } = t.enc;
-      const start = () => this.api.begin(t.draft, { uid, kind: t.kind, name: this.takes.get(uid)?.name ?? t.name, rec: t.rec, ...(t.part ? { part: t.part } : {}), recorded_at: iso(t.at), sent_at: iso(this.now()), ...meta });
+      const start = () => this.api.begin(t.draft, { uid, kind: t.kind, name: this.takes.get(uid)?.name ?? t.name, rec: t.rec, ...(t.part ? { part: t.part } : {}), ...(t.print ? { print: t.print } : {}), recorded_at: iso(t.at), sent_at: iso(this.now()), ...meta });
       let up = await start();
       let damaged = 0;
       while (!up.take) {

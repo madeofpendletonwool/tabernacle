@@ -84,4 +84,5 @@ export async function forgetDrafts(uid: number) {
   await deleteIDB(draftsDbName(uid));
   if (hasTakes(uid)) await import('./studio/takes.svelte').then((m) => m.leaveTakes(uid)).catch(() => {});
   if (hasNoodle(uid)) await import('./noodle/noodle.svelte').then((m) => m.leaveNoodle(uid)).catch(() => {});
+  if (localStorage.getItem(`tbn-finish-${uid}`)) await import('./album/finishing.svelte').then((m) => m.leaveFinish(uid)).catch(() => {});
 }

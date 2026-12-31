@@ -23,6 +23,12 @@ export interface MixJob {
   range?: [number, number];
   /** One thing by itself, ignoring mutes: a part of the jam or a track (stems). */
   only?: { part: PartName } | { track: string };
+  /**
+   * Without the master (its fader and limiter), to listen to rather than
+   * keep. The limiter is a worklet, and a browser runs those of every
+   * render on one thread: without it, parts render side by side.
+   */
+  bare?: boolean;
   /** 0..1 as it renders. */
   progress?: (x: number) => void;
   /** Seconds after the end for echoes. */
@@ -54,21 +60,22 @@ export async function renderMix(j: MixJob): Promise<Rendered> {
   if (seconds > MAX_MIX_SECONDS) throw new Error(`That’s over ${MAX_MIX_SECONDS / 60} minutes: loop a part of it and mix that down.`);
   await measureTracks(rate, all);
   const pad = 0.1;
-  const skip = Math.round((pad + mixLate(rate)) * rate);
+  const skip = Math.round((pad + mixLate(rate, !j.bare)) * rate);
   const frames = Math.ceil(seconds * rate);
   const ctx = new OfflineAudioContext(2, skip + frames, rate);
-  const master = await makeMaster(ctx);
-  master.output.connect(ctx.destination);
+  const master = j.bare ? null : await makeMaster(ctx);
+  master?.output.connect(ctx.destination);
+  const input = master?.input ?? ctx.destination;
   // A stem is before the master: its fader and limiter are for the whole.
   const mix = only ? { vol: 1, limiter: false } : (st.mix ?? MIX);
-  master.set(mix, 0);
-  const player = new TrackPlayer(ctx, master.input, j.audio);
+  master?.set(mix, 0);
+  const player = new TrackPlayer(ctx, input, j.audio);
   const partSolo = Object.values(j.jam?.parts ?? {}).some((p) => p?.solo);
   const heard = only ? all.map(() => true) : audible(all, partSolo);
   player.setTracks(all, heard, 0, true);
   player.setPieces(new Map(all.map((t, i) => [t.id, heard[i] ? playPieces(t, place) : []])));
   const extra: JamExtra = {
-    input: master.input,
+    input,
     cell: (time, sec, dur, bpm) => {
       player.setTempo(bpm, time);
       player.cell(time, sec, dur);

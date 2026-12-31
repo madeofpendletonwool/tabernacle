@@ -110,14 +110,18 @@ export function shaperCurve(asym: number, n = 4097): Float32Array<ArrayBuffer> {
 }
 export const CURVE_IN = 6;
 
-/** Biquads after the RBJ cookbook, run in place: for making impulse responses. */
-export function biquad(x: Float32Array, sr: number, type: 'hp' | 'lp' | 'peak', hz: number, q: number, gain = 0) {
+/** Biquads after the RBJ cookbook, run in place: for making impulse responses, and for mastering. */
+export function biquad(x: Float32Array, sr: number, type: 'hp' | 'lp' | 'peak' | 'low' | 'high', hz: number, q: number, gain = 0) {
   const w = (2 * Math.PI * Math.min(hz, sr * 0.45)) / sr;
   const al = Math.sin(w) / (2 * q);
   const c = Math.cos(w);
   const A = 10 ** (gain / 40);
+  // (The high shelf is the low one with the cosine turned round.)
+  const k = type === 'high' ? -1 : 1;
+  const r = 2 * Math.sqrt(A) * al;
+  const shelf = [A * (A + 1 - k * (A - 1) * c + r), 2 * k * A * (A - 1 - k * (A + 1) * c), A * (A + 1 - k * (A - 1) * c - r), A + 1 + k * (A - 1) * c + r, -2 * k * (A - 1 + k * (A + 1) * c), A + 1 + k * (A - 1) * c - r];
   const [b0, b1, b2, a0, a1, a2] =
-    type === 'lp' ? [(1 - c) / 2, 1 - c, (1 - c) / 2, 1 + al, -2 * c, 1 - al] : type === 'hp' ? [(1 + c) / 2, -1 - c, (1 + c) / 2, 1 + al, -2 * c, 1 - al] : [1 + al * A, -2 * c, 1 - al * A, 1 + al / A, -2 * c, 1 - al / A];
+    type === 'low' || type === 'high' ? shelf : type === 'lp' ? [(1 - c) / 2, 1 - c, (1 - c) / 2, 1 + al, -2 * c, 1 - al] : type === 'hp' ? [(1 + c) / 2, -1 - c, (1 + c) / 2, 1 + al, -2 * c, 1 - al] : [1 + al * A, -2 * c, 1 - al * A, 1 + al / A, -2 * c, 1 - al / A];
   let [x1, x2, y1, y2] = [0, 0, 0, 0];
   for (let i = 0; i < x.length; i++) {
     const v = x[i];

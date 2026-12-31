@@ -54,6 +54,9 @@ type DraftStructure struct {
 	// Tracks are the recorded audio tracks, and Mix the master strip (tracks.go).
 	Tracks []DraftTrack `json:"tracks,omitempty"`
 	Mix    *MixSettings `json:"mix,omitempty"`
+	// Rough is what the last rough mix set, so the next one knows what's
+	// been changed by hand since (tracks.go).
+	Rough *RoughMark `json:"rough,omitempty"`
 }
 
 type DraftSection struct {
@@ -1315,7 +1318,7 @@ func previewChords(st *DraftStructure, n int) []string {
 func (s *Store) Notebook(user int64) (Notebook, error) {
 	nb := Notebook{Drafts: []DraftSummary{}, Shared: []DraftSummary{}}
 	u := sql.Named("u", user)
-	q := `SELECT s.id, s.title, s.artist, s.song_key, s.bpm, s.time_signature, d.feel, d.stage, s.draft, d.updated_at, s.created_at,
+	q := `SELECT s.id, s.title, s.artist, s.song_key, s.bpm, s.time_signature, s.capo, d.feel, d.stage, s.draft, d.updated_at, s.created_at,
 		d.structure, (SELECT COUNT(*) FROM draft_clips c WHERE c.song_id = s.id),
 		(SELECT COUNT(*) FROM song_shares x WHERE x.song_id = s.id) + (SELECT COUNT(*) FROM share_links k WHERE k.song_id = s.id)
 			+ (SELECT COUNT(*) FROM song_group_shares gs WHERE gs.song_id = s.id),
@@ -1336,15 +1339,15 @@ func (s *Store) Notebook(user int64) (Notebook, error) {
 		for rows.Next() {
 			var d DraftSummary
 			var raw string
-			var shares int
-			if err := rows.Scan(&d.ID, &d.Title, &d.Artist, &d.Key, &d.BPM, &d.TimeSignature, &d.Feel, &d.Stage, &d.Draft, &d.UpdatedAt,
+			var shares, capo int
+			if err := rows.Scan(&d.ID, &d.Title, &d.Artist, &d.Key, &d.BPM, &d.TimeSignature, &capo, &d.Feel, &d.Stage, &d.Draft, &d.UpdatedAt,
 				&d.CreatedAt, &raw, &d.Clips, &shares, &d.Owner.ID, &d.Owner.Username, &d.Owner.DisplayName, &d.Access); err != nil {
 				return nil, err
 			}
 			var st DraftStructure
 			json.Unmarshal([]byte(raw), &st)
 			d.Preview, d.Strip, d.Bars = previewChords(&st, 8), structureStrip(&st), totalBars(&st)
-			d.Facts = songFacts(&st, takes[d.ID])
+			d.Facts = songFacts(&st, takes[d.ID], playedAs{BPM: d.BPM, TimeSignature: d.TimeSignature, Feel: d.Feel, Capo: capo})
 			for _, sec := range st.Sections {
 				if sec.Of == "" {
 					for _, l := range sec.Lyrics {

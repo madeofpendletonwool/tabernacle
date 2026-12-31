@@ -4,6 +4,7 @@
 
 import { gridHasChord, played, sectionLabel } from '../content';
 import type { Draft, DraftStructure, SectionKind } from '../types';
+import { mixedAs, type Playable } from './print';
 import type { SongFacts } from './types';
 
 const WORD_KINDS = new Set<SectionKind>(['verse', 'prechorus', 'chorus', 'bridge']);
@@ -14,8 +15,8 @@ export interface TakeTimes {
   came: string;
 }
 
-/** `takes`: by uid; `mix`: when the attached mixdown was made. */
-export function songFacts(st: DraftStructure, takes: Record<string, TakeTimes> = {}, mix = ''): SongFacts {
+/** `takes`: by uid; `mix`: when the attached mixdown was made; `mixed`: whether that's still what the song plays (print.ts). */
+export function songFacts(st: DraftStructure, takes: Record<string, TakeTimes> = {}, mix = '', mixed?: SongFacts['mixed']): SongFacts {
   const items = played(st);
   const f: SongFacts = {
     sections: 0,
@@ -29,6 +30,8 @@ export function songFacts(st: DraftStructure, takes: Record<string, TakeTimes> =
     takes: [],
     last: '',
     mix,
+    rough: !!st.rough,
+    ...(mixed ? { mixed } : {}),
   };
   for (const s of st.sections) {
     if (s.of) continue;
@@ -70,5 +73,5 @@ export function sectionWithout(st: DraftStructure, what: 'words' | 'chords'): st
   return st.sections.find((s) => !s.of && songFacts({ ...st, sections: [s], arrangement: undefined, tracks: [] })[`no_${what}`].length)?.id ?? null;
 }
 
-export const factsOfDraft = (d: Pick<Draft, 'takes' | 'mix'>, st: DraftStructure): SongFacts =>
-  songFacts(st, Object.fromEntries((d.takes ?? []).filter((t) => !t.deleted_at).map((t) => [t.uid, { made: t.recorded_at ?? t.created_at, came: t.created_at }])), d.mix?.created_at ?? '');
+export const factsOfDraft = (d: Pick<Draft, 'takes' | 'mix'>, s: Playable): SongFacts =>
+  songFacts(s.structure, Object.fromEntries((d.takes ?? []).filter((t) => !t.deleted_at).map((t) => [t.uid, { made: t.recorded_at ?? t.created_at, came: t.created_at }])), d.mix?.created_at ?? '', mixedAs(d.mix?.print, s));

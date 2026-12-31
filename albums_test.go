@@ -23,6 +23,8 @@ func TestSongFacts(t *testing.T) {
 		Structure json.RawMessage
 		Takes     map[string]takeTimes
 		Mix       string
+		Song      playedAs
+		Print     string
 		Want      SongFacts
 	}
 	if err := json.Unmarshal(raw, &cases); err != nil || len(cases) < 3 {
@@ -33,7 +35,7 @@ func TestSongFacts(t *testing.T) {
 		if err != nil {
 			t.Fatal(c.Name, err)
 		}
-		if got := songFacts(&st, takeDates{at: c.Takes, mix: c.Mix}); !reflect.DeepEqual(got, c.Want) {
+		if got := songFacts(&st, takeDates{at: c.Takes, mix: c.Mix, print: c.Print}, c.Song); !reflect.DeepEqual(got, c.Want) {
 			t.Errorf("%s:\n got %+v\nwant %+v", c.Name, got, c.Want)
 		}
 	}

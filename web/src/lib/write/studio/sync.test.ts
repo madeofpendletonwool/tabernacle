@@ -31,10 +31,10 @@ class Server implements TakesApi {
   trouble: (offset: number) => void = () => {};
   refuse: Refused | null = null;
   uids: string[] = [];
-  sentAs: { recorded_at?: string; sent_at?: string }[] = [];
-  async begin(_: number, p: { uid: string; size: number; name: string; recorded_at?: string; sent_at?: string }) {
+  sentAs: { recorded_at?: string; sent_at?: string; print?: string }[] = [];
+  async begin(_: number, p: { uid: string; size: number; name: string; recorded_at?: string; sent_at?: string; print?: string }) {
     this.begins++;
-    this.sentAs.push({ recorded_at: p.recorded_at, sent_at: p.sent_at });
+    this.sentAs.push({ recorded_at: p.recorded_at, sent_at: p.sent_at, ...('print' in p ? { print: p.print } : {}) });
     if (this.refuse) throw this.refuse;
     const t = this.done.get(p.uid);
     if (t) return { offset: p.size, take: t };
@@ -87,6 +87,14 @@ describe('takes between device and server', () => {
     expect(srv.sent).toEqual([[0, 300], [300, 300], [600, 300], [900, 100]]);
     expect([...disk.files.keys()]).toEqual(['a.bin']);
     expect(s.waiting()).toHaveLength(0);
+  });
+
+  it('sends what a mixdown was made from with it, also after a restart', async () => {
+    const s = make({ online: () => false });
+    disk.files.set('m.bin', blob(1000));
+    await s.add({ ...start('m'), kind: 'mix', print: '1-0123456789abcdef' }, { size: 1000, sha256: 'x', peaks: '', duration_ms: 1, mime: 'audio/flac' });
+    await make().run();
+    expect(srv.sentAs[0].print).toBe('1-0123456789abcdef');
   });
 
   it('loses the connection part way: carries on from there, also after a restart', async () => {

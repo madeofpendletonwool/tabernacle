@@ -308,6 +308,14 @@ export class Studio {
     return { get: (u) => out.get(u), missing };
   }
 
+  /** One take's audio at the rate it was recorded, for listening to it closely; not kept in memory. */
+  async asRecorded(uid: string): Promise<AudioBuffer | null> {
+    const t = this.takes.get(uid);
+    const rate = t?.remote?.sample_rate || t?.local?.rate || 48000;
+    const have = this.buffers.get(uid);
+    return have?.sampleRate === rate ? have : this.decode(uid, rate);
+  }
+
   /** The waveform of a take, when it's here (asks for it otherwise). */
   wave(uid: string): Uint8Array | undefined {
     const w = this.waves.get(uid);
@@ -956,10 +964,10 @@ export class Studio {
   /** Seconds of a take's audio (trimming stops there). */
   length = (uid: string) => this.takes.get(uid)?.seconds ?? this.buffers.get(uid)?.duration;
 
-  /** Hands a finished mixdown over to be sent and attached. */
-  async attachMix(uid: string, name: string, channels: number, rate: number, enc: import('./sync').EncodedTake) {
+  /** Hands a finished mixdown over to be sent and attached. `print`: what it was made from (album/print.ts). */
+  async attachMix(uid: string, name: string, channels: number, rate: number, enc: import('./sync').EncodedTake, print: string) {
     const s = (this.shelf ??= await openShelf());
-    await s.sync.add({ uid, draft: this.doc.id, kind: 'mix', name, channels, rate, rec: {} }, enc);
+    await s.sync.add({ uid, draft: this.doc.id, kind: 'mix', name, channels, rate, rec: {}, print }, enc);
     send(s.sync);
   }
   files = async () => (this.shelf ??= await openShelf()).files;

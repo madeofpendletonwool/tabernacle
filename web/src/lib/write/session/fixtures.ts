@@ -17,6 +17,7 @@ export const AT = {
   arranged: facts({ arranged: true, tracks: band(0) }),
   noBass: facts({ arranged: true, tracks: [T('acoustic'), T('bass', 0), T('electric'), T('vocal')], takes: ['2027-02-03T10:00:00Z'] }),
   recorded: facts({ arranged: true, tracks: band(4), takes: ['2027-02-03T10:00:00Z'], last: '2027-02-03T10:00:00Z' }),
+  rough: facts({ arranged: true, tracks: band(4), takes: ['2027-02-03T10:00:00Z'], last: '2027-02-03T10:00:00Z', rough: true }),
   mixed: facts({ arranged: true, tracks: band(4), takes: ['2027-02-03T10:00:00Z'], last: '2027-02-03T10:00:00Z', mix: '2027-02-05T10:00:00Z' }),
 };
 

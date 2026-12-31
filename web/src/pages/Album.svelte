@@ -39,14 +39,25 @@
     return () => clearInterval(t);
   });
 
-  type Tab = 'board' | 'map' | 'brief';
+  type Tab = 'board' | 'map' | 'brief' | 'finish';
   const TABS: { id: Tab; label: string; icon: string }[] = [
     { id: 'board', label: 'Board', icon: 'columns' },
     { id: 'map', label: 'Map', icon: 'list' },
     { id: 'brief', label: 'Brief', icon: 'notebook' },
+    { id: 'finish', label: 'Finish', icon: 'disc' },
   ];
   let tab = $state<Tab>((localStorage.getItem('tbn-album-tab') as Tab) || 'board');
   $effect(() => localStorage.setItem('tbn-album-tab', tab));
+
+  // From a session: straight to finishing it.
+  $effect(() => {
+    if (router.path !== `/write/albums/${albumId}` || router.query.get('go') !== 'finish') return;
+    untrack(() => {
+      tab = 'finish';
+      router.go(`/write/albums/${albumId}`, true);
+    });
+  });
+  const loadFinish = () => import('../components/write/album/Finish.svelte');
 
   let time = $derived(a ? timeLeft(a, now) : '');
   let pace = $derived(a ? paceLines(a, now) : []);
@@ -127,7 +138,7 @@
     if (!undo) return;
     const { track: t, at } = undo;
     undo = null;
-    await run(() => albumApi.addTrack(albumId, { ...(t.song ? { song_id: t.song.id } : { title: t.title, key: t.key, bpm: t.bpm }), note: t.note, energy: t.energy, mood: t.mood, stage: t.stage, position: at }));
+    await run(() => albumApi.addTrack(albumId, { ...(t.song ? { song_id: t.song.id } : { title: t.title, key: t.key, bpm: t.bpm }), note: t.note, energy: t.energy, mood: t.mood, stage: t.stage, position: at, ...(t.finish ? { finish: t.finish } : {}), ...(t.master ? { master: t.master } : {}) }));
   }
   async function addPlace(e: SubmitEvent) {
     e.preventDefault();
@@ -176,7 +187,7 @@
       <div class="al-seg" role="tablist" aria-label="View">
         {#each TABS as t (t.id)}<button role="tab" aria-selected={tab === t.id} class:on={tab === t.id} onclick={() => (tab = t.id)}><Icon name={t.icon} size={14} /> {t.label}</button>{/each}
       </div>
-      {#if tab !== 'brief' && online}
+      {#if tab !== 'brief' && tab !== 'finish' && online}
         <form onsubmit={addPlace}>
           <input class="al-field" bind:value={title} maxlength="120" placeholder="Add an idea: “slow closer”" aria-label="Add a track by working title" enterkeyhint="done" />
           {#if title.trim()}<button class="btn primary">Add</button>{:else}<button type="button" class="btn" onclick={pick}><Icon name="plus" size={14} /> Song</button>{/if}
@@ -186,6 +197,8 @@
 
     {#if tab === 'brief'}
       <Brief album={a} {online} onpatch={patch} />
+    {:else if tab === 'finish'}
+      {#await loadFinish()}<p class="muted">Loading…</p>{:then m}<m.default album={a} {online} {run} />{:catch}<p class="msg">This part couldn’t be loaded. Check the connection and try again.</p>{/await}
     {:else if !a.tracks.length}
       <p class="empty">No tracks yet. Add a song you’ve started, or a working title for one you haven’t.</p>
     {:else if tab === 'board'}
@@ -239,12 +252,13 @@
   }
   header {
     display: flex;
+    flex-wrap: wrap;
     align-items: flex-start;
     justify-content: space-between;
     gap: 12px;
   }
   .t {
-    flex: 1;
+    flex: 1 1 220px;
     min-width: 0;
   }
   h1 {
@@ -359,6 +373,7 @@
     }
     .bar .al-seg button {
       flex: 1;
+      padding: 0 8px;
     }
   }
 </style>

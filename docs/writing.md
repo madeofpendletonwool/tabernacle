@@ -276,9 +276,11 @@ under the part lanes. Arm it (the red dot), press **R** or the record button, an
 - **Mixer**: tracks and jam parts side by side: fader, pan, mute, solo, meter. Each track has an
   amp (Clean, Crunch, Lead, Bass, with a speaker cabinet) for a guitar plugged straight in, EQ,
   compressor, delay in time with the song, and reverb, with presets. The master has a limiter.
-- **Mix down** (*Export → Mix down*): MP3, WAV (16 or 24 bit) or a zip of stems, the song or just
+- **Rough mix** (in the mixer): a starting mix in one press; see [below](#a-rough-mix-in-one-press).
+- **Mix down** (*Export → Mix down*, or *Mix it down* in the mixer): MP3, WAV (16 or 24 bit) or a zip of stems, the song or just
   the loop, up to 12 minutes. *Attach it to the draft* gives everyone who can open the draft a
-  play button, and the song page too (one mixdown a song; the next replaces it).
+  play button, and the song page too (one mixdown a song; the next replaces it). It's a small MP3, or in full quality (FLAC, about
+  10 MB a minute) to master an album from; that's on by itself for a song on an album.
 - **Section recordings** can be put on a track, and a take sent to *Listen*.
 - **On a phone**: play, mute, solo, the mixer, and recording a take. Editing regions needs a
   wider screen.
@@ -303,6 +305,34 @@ The MP3 encoder is [lamejs](https://github.com/shijinyu/lamejs) (`@breezystack/l
 [LGPL-3.0](https://www.gnu.org/licenses/lgpl-3.0.html), from [LAME](https://lame.sourceforge.net)),
 in a file of its own that's fetched the first time an MP3 is made; its notice is served at
 `/licenses/lamejs.txt`. Everything else here (FLAC, effects, amps, reverbs) is the app's own code.
+
+### A rough mix in one press
+
+*Mixer → Rough mix* listens to every part and sets the mixer: how loud, where between left and right,
+and light effects. It takes 15 to 45 seconds and is one undo step. Only settings change, never a
+recording. Then it lists what it did and why, and plays the fullest stretch *before* and *after*,
+equally loud, because louder always sounds better.
+
+It goes by fixed rules, the same every time:
+
+- **Levels.** What leads (the vocal, else the tune) sits in front, and everything else a set
+  amount under it: drums 2 dB, bass 3.5, acoustic guitar 5.5, other guitars 6, keys 7, a little more when
+  there are two of the same. If the lead still doesn't come out on top while it's going, the rest comes
+  down by up to 3 dB more. If it was recorded too quietly to come up that far, the rest comes down to it.
+- **Places.** The lead, bass and drums in the middle; guitars and keys to the sides, doubles opposite each other.
+- **Effects.** A low cut where a part has no business being low, small tone changes (4 dB at most) where it's
+  boomier or harsher than its kind usually is, light evening-out if its loud and quiet bits are far apart, and a little
+  reverb. Amps and delays are yours: they're never touched.
+- **The master** so the song comes out around −16 LUFS (loudness as people hear it), with the limiter on.
+
+**What you set stays.** A fader, pan or effect you've changed by hand is left alone, and the rest is
+balanced around it. So are the places and effects of a sound template; its levels do change, as they
+were for other recordings. *Do those too* starts over with everything. Muted tracks stay muted, and
+solos are turned off (it says so). Making it again after recording more only redoes its own settings.
+
+It also says what a mix can't fix: a take that was recorded too loud and crackles, one that's very
+quiet or noisy, a silent one, or the jam's bass playing along with yours. It's a place to start, not
+a finished mix: use your ears.
 
 ### Recording the parts, one after another
 
@@ -509,11 +539,46 @@ it follows what's in the song:
 | Written | two sections or more, all with chords (or a riff), and words where they belong |
 | Arranged | the same, with an arrangement |
 | Tracked | two tracks or more, all with something on them, a vocal among them if there are words. Tracks the song doesn't need don't count, and with one marked like that a single recorded track will do |
-| Mixed | the same, with a mixdown newer than the last take |
+| Mixed | the same, with a mixdown of the song as it is now |
 | Done | when you say so, or make it a song |
+
+A mixdown is out of date once the song would sound different: a level, an effect, another take, the backing
+band, a chord it plays, the tempo. It's said beside the mixdown, on the album and by *I have 25 minutes*, and
+undoing the change clears it. Words, notes and names don't count, nor does anything that's muted. A mixdown
+made before the app kept track of this only counts as old when something was recorded after it.
 
 It's the same stage in the notebook, the editor and on every album: changing it in one changes it
 in all. The first option in the menu goes back to following the song.
+
+**Finishing it.** The *Finish* tab takes the album from mixdowns to files.
+
+- **Master the album** sets the songs against each other, from each one's latest mixdown. A mixdown is
+  never changed: a master is a few numbers, applied whenever it's played or exported.
+  - *How loud*: **Even** (−14 LUFS) unless you pick another. It's what the big streaming services play
+    everything at, so nothing is squashed only to be turned down again. **Gentle** is −16, **Loud** −11, and **As mixed**
+    only brings down peaks that would distort.
+  - Quiet songs stay quieter, by 1.5 dB for each step of energy under the middle.
+  - A song much boomier or brighter than the rest is nudged half the way, by 2 dB at most.
+  - Peaks stop at −1 dB, which leaves room for what MP3 adds. They're never held down by more than 5 dB:
+    a song that would need that stays quieter, and says so.
+- **Song by song** shows what was done, and which songs stick out and why. *Hear the join* plays the end of a
+  song into the start of the next, *Hear every join* all of them. The sliders button sets where a song starts and
+  ends, its fades, the quiet after it (2 seconds unless you say), and half a dB louder or quieter.
+- A master is marked **out of date** when the song's been mixed down again or a setting has changed, and
+  *Master 1 song* does just that one. *Do them all again* sets every song against the rest afresh. If the mix itself has
+  changed since its mixdown, the song says so here: mix it down again first.
+- **Before you export** lists what's worth a look: the goal, songs without a mixdown, old mixdowns and
+  masters, takes from before the start date, missing titles. It never stops you.
+- **Export the album** makes one zip with numbered files in album order: MP3 (320 kbit/s), FLAC (24 bit) or
+  WAV (16 bit), any or all, at 48 kHz, with title, artist, album, number, year and cover in them, and a text file with the track list,
+  lengths and lyrics if you like. A cover is a JPEG or PNG; it's kept at up to 1600 pixels, without what else
+  was in the file (such as where a photo was taken).
+- **One song to send** is an MP3 of at most 10 MB, as the RPM Challenge asks, in the best quality that
+  fits. It warns at 7 minutes.
+
+It all happens on your device, a song at a time. Stop, or close the tab, and what's finished is kept:
+the same button carries on. Exported files stay on the device for three days, or until you clear them or sign out.
+Tabernacle publishes nothing: the public link the challenge asks for is yours to make, on a site you choose.
 
 **Sound templates.** *Sound* in a draft's settings keeps its setup under a name: tracks (name, kind,
 volume, pan, effects), the master, and the backing jam (parts, patterns, mixer, count-in, click,
@@ -523,7 +588,7 @@ changes first, tracks are matched by kind and name (or by kind, if there's only 
 missing ones are added up to the limit of 8. Recordings aren't touched, and it's one undo step.
 *Update from this song* brings a template up to date; songs that used it stay as they are.
 
-Albums and templates are private to you, and can't be shared (share the songs). If a song shared
+Albums (their covers too) and templates are private to you, and can't be shared (share the songs). If a song shared
 with you is taken back, its track stays in place without its title or anything about it.
 
 ### A working session: "I have 25 minutes"
@@ -531,7 +596,7 @@ with you is taken back, its track stays in place without its title or anything a
 **I have 25 minutes** (on Write, on an album's page and on Home) picks one thing to do with the time
 you have. Say how long (10, 25, 45 or anything else) and whether you can be loud. Both are
 remembered, so next time it's one press and **Start**, which opens the exact place: recording on the
-right part, the section without words, the arranger, the mixer or Noodle. From an album's page it
+right part, the section without words, the arranger, a rough mix, the mixer, an album's *Finish* tab or Noodle. From an album's page it
 only looks at that album.
 
 **Something else** shows the next best; *See more* lists the others. **Quiet** leaves out singing
@@ -590,4 +655,4 @@ back, by the rules above. If you can't edit it any more by then, what you wrote 
 later. Noodle works offline as well, and sends what you kept later.
 Comments, versions, new drafts, ideas and recordings in the Write view need a connection.
 Albums and templates you've loaded can be read offline, and a template put on an open draft (it's
-an edit like any other); changing an album, starting a song from one and saving a template need a connection.
+an edit like any other); changing an album, starting a song from one and saving a template need a connection, and so does mastering or exporting an album.

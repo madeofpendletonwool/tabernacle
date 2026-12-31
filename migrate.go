@@ -1028,6 +1028,33 @@ CREATE TABLE self_notes (
 	PRIMARY KEY (owner_id, song_id)
 ) WITHOUT ROWID;
 CREATE INDEX self_notes_song ON self_notes(song_id);`,
+
+	// 26: finishing an album (albumfinish.go). finish: what the person
+	// chose, for the album and for each song; master: what mastering heard
+	// and made of a song's mixdown (numbers, no audio). A cover is a file
+	// like the recordings, and goes when its album does. print: what a
+	// mixdown was made from, as a code (mixprint.go; '' = not known).
+	`
+ALTER TABLE albums ADD COLUMN finish TEXT NOT NULL DEFAULT '';
+ALTER TABLE album_tracks ADD COLUMN finish TEXT NOT NULL DEFAULT '';
+ALTER TABLE album_tracks ADD COLUMN master TEXT NOT NULL DEFAULT '';
+ALTER TABLE draft_takes ADD COLUMN print TEXT NOT NULL DEFAULT '';
+
+CREATE TABLE album_covers (
+	album_id   INTEGER PRIMARY KEY REFERENCES albums(id) ON DELETE CASCADE,
+	owner_id   INTEGER REFERENCES users(id) ON DELETE CASCADE,
+	sha256     TEXT NOT NULL,
+	size       INTEGER NOT NULL,
+	created_at TEXT NOT NULL
+);
+CREATE INDEX album_covers_owner ON album_covers(owner_id);
+CREATE INDEX album_covers_sha ON album_covers(sha256);
+CREATE TRIGGER album_covers_gc AFTER DELETE ON album_covers BEGIN
+	INSERT OR IGNORE INTO file_gc (sha256, at) VALUES (old.sha256, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));
+END;
+CREATE TRIGGER album_covers_gc_change AFTER UPDATE OF sha256 ON album_covers WHEN old.sha256 <> new.sha256 BEGIN
+	INSERT OR IGNORE INTO file_gc (sha256, at) VALUES (old.sha256, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));
+END;`,
 }
 
 // migrationsGo[i] runs in the same transaction, after migrations[i].

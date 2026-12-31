@@ -421,10 +421,12 @@ function mergeStructure(g: Merger, b: DraftStructure, m: DraftStructure, t: Draf
 
   const words = (l: string[] | undefined) => l ?? [];
   const bank = g.keyed(words(b.words), words(m.words), words(t.words), (w) => w.trim().toLowerCase(), (_, y) => y);
-  const known = new Set(['v', 'sections', 'arrangement', 'tracks', 'words', 'jam', 'mix']);
+  const known = new Set(['v', 'sections', 'arrangement', 'tracks', 'words', 'jam', 'mix', 'rough']);
   const other = (s: DraftStructure) => Object.fromEntries(Object.entries(s).filter(([k]) => !known.has(k)));
   const jam = g.obj(b.jam, m.jam, t.jam, { what: 'the backing jam', path: ['structure', 'jam'] });
   const mix = g.obj(b.mix, m.mix, t.mix, { what: 'the mix', path: ['structure', 'mix'] });
+  // The rough mix's own notes: nothing to ask anyone about.
+  const rough = same(m.rough, b.rough) ? t.rough : m.rough;
   return {
     ...g.obj(other(b), other(m), other(t), { what: 'the song', path: ['structure'] }),
     v: 2,
@@ -434,6 +436,7 @@ function mergeStructure(g: Merger, b: DraftStructure, m: DraftStructure, t: Draf
     ...(bank.length ? { words: bank } : {}),
     ...(tracks.length ? { tracks } : {}),
     ...(mix ? { mix } : {}),
+    ...(rough ? { rough } : {}),
   };
 }
 

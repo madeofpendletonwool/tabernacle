@@ -20,7 +20,7 @@ export interface Change {
   units: Partial<Record<StepKind, number>>;
 }
 
-const NONE: SongFacts = { sections: 0, no_chords: [], no_words: [], lines: 0, bars: 0, arranged: false, energy: null, tracks: [], takes: [], mix: '' };
+const NONE: SongFacts = { sections: 0, no_chords: [], no_words: [], lines: 0, bars: 0, arranged: false, energy: null, tracks: [], takes: [], mix: '', rough: false };
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 /** `was` null: it's new. */
@@ -57,6 +57,7 @@ export function change(was: Was | null, is: Was): Change {
     else if (b.tracks.length > a.tracks.length) lines.push(`${plural(b.tracks.length - a.tracks.length, 'track')} set up`);
   }
   if (b.tracks.length > a.tracks.length) units.tracks = 1;
+  if (b.rough && !a.rough) did('rough', 1, 'rough mix made');
   if (b.mix && b.mix !== a.mix) did('mix', 1, 'mixed down');
   const stage = (w: Was | null) => (w ? songStage(w).stage : 'idea');
   if (stage(is) === 'done' && stage(was) !== 'done') did('decide', 1, 'marked done');

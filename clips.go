@@ -113,12 +113,15 @@ func (s *Store) ideaClips(user int64) (map[int64][]Clip, error) {
 	return out, nil
 }
 
-func (s *Store) clipUsage(user int64) (ClipUsage, error) {
+func (s *Store) clipUsage(user int64) (ClipUsage, error) { return clipUsageIn(s.db, user) }
+
+func clipUsageIn(db interface{ QueryRow(string, ...any) *sql.Row }, user int64) (ClipUsage, error) {
 	u := ClipUsage{Quota: audioQuota()}
 	// The same audio used twice (a memo put on a track, a copied draft) is
 	// stored once and counts once. Uploads under way have their room kept.
-	err := s.db.QueryRow(`WITH a AS (SELECT sha256, size FROM draft_clips WHERE owner_id = @u
-			UNION ALL SELECT sha256, size FROM draft_takes WHERE owner_id = @u)
+	err := db.QueryRow(`WITH a AS (SELECT sha256, size FROM draft_clips WHERE owner_id = @u
+			UNION ALL SELECT sha256, size FROM draft_takes WHERE owner_id = @u
+			UNION ALL SELECT sha256, size FROM album_covers WHERE owner_id = @u)
 		SELECT (SELECT COALESCE(SUM(size), 0) FROM (SELECT MAX(size) AS size FROM a GROUP BY sha256))
 			+ (SELECT COALESCE(SUM(size), 0) FROM take_uploads WHERE owner_id = @u),
 			(SELECT COUNT(*) FROM a)`, sql.Named("u", user)).Scan(&u.Bytes, &u.Count)

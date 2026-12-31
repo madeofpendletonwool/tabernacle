@@ -10,6 +10,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 )
@@ -30,6 +31,12 @@ type libAlbum struct {
 	CreatedAt string          `json:"created_at"`
 	UpdatedAt string          `json:"updated_at"`
 	Tracks    []libAlbumTrack `json:"tracks"`
+	// How it's finished (its one MP3 as a place in Tracks, from 1), and the
+	// cover's path in the archive.
+	Finish *AlbumFinish `json:"finish,omitempty"`
+	Pick   int          `json:"pick,omitempty"`
+	Cover  string       `json:"cover,omitempty"`
+	cover  string       // its hash, while exporting
 }
 
 type libAlbumRef struct {
@@ -38,14 +45,15 @@ type libAlbumRef struct {
 }
 
 type libAlbumTrack struct {
-	Song   string   `json:"song,omitempty"`
-	Title  string   `json:"title,omitempty"`
-	Note   string   `json:"note,omitempty"`
-	Key    string   `json:"key,omitempty"`
-	BPM    *float64 `json:"bpm,omitempty"`
-	Energy *int     `json:"energy,omitempty"`
-	Mood   string   `json:"mood,omitempty"`
-	Stage  string   `json:"stage,omitempty"`
+	Song   string       `json:"song,omitempty"`
+	Title  string       `json:"title,omitempty"`
+	Note   string       `json:"note,omitempty"`
+	Key    string       `json:"key,omitempty"`
+	BPM    *float64     `json:"bpm,omitempty"`
+	Energy *int         `json:"energy,omitempty"`
+	Mood   string       `json:"mood,omitempty"`
+	Stage  string       `json:"stage,omitempty"`
+	Finish *TrackFinish `json:"finish,omitempty"`
 }
 
 // exportAlbums adds the person's albums and templates. ref names a song in
@@ -64,6 +72,17 @@ func (s *Store) exportAlbums(user int64, m *libraryManifest, ref func(id int64) 
 		x := libAlbum{Title: a.Title, Artist: a.Artist, Preset: a.Preset, StartDate: a.StartDate, Deadline: a.Deadline, Goal: a.Goal,
 			Theme: a.Theme, Rules: a.Rules, Words: a.Words, Archived: a.Archived, CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt,
 			Tracks: []libAlbumTrack{}}
+		if a.Cover != nil {
+			if x.cover, err = s.albumCover(user, a.ID); err != nil {
+				return err
+			}
+			x.Cover = fmt.Sprintf("covers/%03d.jpg", len(m.Albums)+1)
+		}
+		if a.Finish != nil {
+			f := *a.Finish
+			f.Pick = 0
+			x.Finish = &f
+		}
 		for _, t := range templates {
 			if a.TemplateID != nil && t.ID == *a.TemplateID {
 				x.Template = t.Name
@@ -84,7 +103,7 @@ func (s *Store) exportAlbums(user int64, m *libraryManifest, ref func(id int64) 
 			if t.Gone {
 				continue
 			}
-			y := libAlbumTrack{Title: t.Title, Note: t.Note, Key: t.Key, BPM: t.BPM, Energy: t.Energy, Mood: t.Mood, Stage: t.Stage}
+			y := libAlbumTrack{Title: t.Title, Note: t.Note, Key: t.Key, BPM: t.BPM, Energy: t.Energy, Mood: t.Mood, Stage: t.Stage, Finish: t.Finish}
 			if t.Song != nil {
 				if y.Song, err = ref(t.Song.ID); err != nil {
 					return err
@@ -94,6 +113,9 @@ func (s *Store) exportAlbums(user int64, m *libraryManifest, ref func(id int64) 
 				}
 			}
 			x.Tracks = append(x.Tracks, y)
+			if a.Finish != nil && a.Finish.Pick == t.ID {
+				x.Pick = len(x.Tracks)
+			}
 		}
 		m.Albums = append(m.Albums, x)
 	}
@@ -103,7 +125,7 @@ func (s *Store) exportAlbums(user int64, m *libraryManifest, ref func(id int64) 
 // importAlbums brings albums and templates back. An album is the same one if
 // its title and creation time are (as for setlists), a template if its name
 // is; either is only replaced by a newer copy. song finds a ref (0: not here).
-func (s *Store) importAlbums(tx *sql.Tx, user int64, m *libraryManifest, res *LibraryImportResult, song func(ref string) int64) error {
+func (s *Store) importAlbums(tx *sql.Tx, user int64, m *libraryManifest, res *LibraryImportResult, originals libraryOriginals, song func(ref string) int64) error {
 	templates := map[string]int64{}
 	for _, t := range m.Templates {
 		var c setter
@@ -166,6 +188,9 @@ func (s *Store) importAlbums(tx *sql.Tx, user int64, m *libraryManifest, res *Li
 			custom := "custom"
 			in.Preset = &custom
 		}
+		if a.Finish != nil {
+			in.Finish, _ = json.Marshal(a.Finish)
+		}
 		in.TemplateID.Set = true
 		if t := templates[a.Template]; t != 0 {
 			in.TemplateID.Val = &t
@@ -220,6 +245,11 @@ func (s *Store) importAlbums(tx *sql.Tx, user int64, m *libraryManifest, res *Li
 				return err
 			}
 		}
+		if read := originals[a.Cover]; read != nil {
+			if err := s.importCover(tx, user, id, read); err != nil {
+				res.skip("Album %s: its cover: %v", title, err)
+			}
+		}
 		on := map[int64]bool{}
 		for i, t := range a.Tracks[:min(len(a.Tracks), maxAlbumTracks)] {
 			var sid *int64
@@ -234,20 +264,58 @@ func (s *Store) importAlbums(tx *sql.Tx, user int64, m *libraryManifest, res *Li
 			}
 			in := AlbumTrackInput{Title: &t.Title, Note: &t.Note, Key: &t.Key, BPM: OptFloat{Set: true, Val: t.BPM},
 				Energy: OptInt{Set: true, Val: t.Energy}, Mood: &t.Mood, Stage: &t.Stage}
+			if t.Finish != nil {
+				in.Finish, _ = json.Marshal(t.Finish)
+			}
 			var c setter
 			if err := in.set(&c); err != nil {
 				res.skip("Album %s, track %d: %v", title, i+1, err)
 				continue
 			}
-			c.add("album_id", id)
-			c.add("song_id", sid)
-			c.add("position", i)
-			if _, err := tx.Exec("INSERT INTO album_tracks (title, note, mood, song_key, bpm, energy, stage, album_id, song_id, position) VALUES (?,?,?,?,?,?,?,?,?,?)", c.args...); err != nil {
+			r, err := tx.Exec("INSERT INTO album_tracks (album_id, song_id, position) VALUES (?,?,?)", id, sid, i)
+			if err != nil {
 				return err
+			}
+			tid, _ := r.LastInsertId()
+			if _, err := tx.Exec("UPDATE album_tracks SET "+strings.Join(c.sets, ", ")+" WHERE id = ?", append(c.args, tid)...); err != nil {
+				return err
+			}
+			if a.Finish != nil && a.Pick == i+1 {
+				f := *a.Finish
+				f.Pick = tid
+				b, _ := json.Marshal(f)
+				if _, err := tx.Exec("UPDATE albums SET finish = ? WHERE id = ?", string(b), id); err != nil {
+					return err
+				}
 			}
 		}
 	}
 	return nil
+}
+
+// importCover keeps a cover from an export like one that's uploaded: drawn
+// again, and only while there's room.
+func (s *Store) importCover(tx *sql.Tx, user, album int64, read func() ([]byte, error)) error {
+	raw, err := read()
+	if err != nil {
+		return err
+	}
+	jpg, err := coverJPEG(raw)
+	if err != nil {
+		return err
+	}
+	use, err := clipUsageIn(tx, user)
+	if err != nil {
+		return err
+	}
+	if use.Bytes+int64(len(jpg)) > use.Quota {
+		return errQuota
+	}
+	sha := sha256Hex(jpg)
+	if err := putBlob(s.filesDir(), sha, jpg); err != nil {
+		return err
+	}
+	return keepCover(tx, user, album, sha, len(jpg))
 }
 
 func importTimes(created, updated string) (string, string) {

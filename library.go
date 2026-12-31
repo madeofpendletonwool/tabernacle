@@ -451,6 +451,7 @@ songs/          One text file per song, exactly as stored in Tabernacle.
                 [tab]...[/tab] (Ultimate Guitar's markup). Some songs are
                 plain text.
 originals/      Guitar Pro, MusicXML and alphaTex songs: the original files.
+covers/         The pictures on your albums.
 manifest.json   Every song's details (title, artist, key, capo, tuning, where
                 it came from), your own settings for it (transpose, capo,
                 diagrams, scroll speed, notes, favorite), your setlists,
@@ -513,6 +514,19 @@ func (a *API) exportLibrary(w http.ResponseWriter, r *http.Request) {
 			if err := add(s.Original, b, t); err != nil {
 				return
 			}
+		}
+	}
+	for _, x := range m.Albums {
+		if x.cover == "" || !validSHA(x.cover) {
+			continue
+		}
+		b, err := os.ReadFile(blobPath(a.store.filesDir(), x.cover))
+		if err != nil {
+			log.Printf("library export: %s: its cover is missing: %v", x.Title, err)
+			continue
+		}
+		if err := add(x.Cover, b, mod); err != nil {
+			return
 		}
 	}
 	zw.Close()
@@ -610,6 +624,11 @@ func readLibraryZipAt(ra io.ReaderAt, size int64) (libraryManifest, map[string]s
 		want[prefix+s.File] = true
 		if s.Original != "" {
 			wantOrig[prefix+s.Original] = true
+		}
+	}
+	for _, a := range m.Albums {
+		if a.Cover != "" {
+			wantOrig[prefix+a.Cover] = true
 		}
 	}
 	files := map[string]string{}
@@ -1083,7 +1102,7 @@ func (s *Store) ImportLibraryFiles(user int64, m libraryManifest, files map[stri
 		}
 		return shared[ref]
 	}
-	if err := s.importAlbums(tx, user, &m, &res, find); err != nil {
+	if err := s.importAlbums(tx, user, &m, &res, originals, find); err != nil {
 		return res, err
 	}
 	if err := s.importWork(tx, user, &m, &res, find); err != nil {

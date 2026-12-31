@@ -12,6 +12,7 @@ export type ToWorker =
   | { type: 'pcm'; take: string; channels: number }
   | { type: 'encode'; take: string; channels: number; rate: number }
   | { type: 'store'; name: string; chans: Float32Array[]; rate: number; as: 'flac' | 'mp3'; kbps: number; bits?: 16 | 24 }
+  | { type: 'finish'; chans: Float32Array[]; rate: number; files: { name: string; as: 'flac' | 'mp3' | 'wav' }[] }
   | { type: 'mp3'; chans: Float32Array[]; rate: number; kbps: number }
   | { type: 'put'; name: string; blob: Blob }
   | { type: 'get'; name: string }
@@ -99,6 +100,9 @@ export class TakeFiles {
   encode = (take: string, channels: number, rate: number) => this.ask<EncodedTake>({ type: 'encode', take, channels, rate });
   /** Encodes a mixdown straight into the store, ready to send. */
   store = (name: string, chans: Float32Array[], rate: number, as: 'flac' | 'mp3', kbps = 192, bits: 16 | 24 = 24) => this.ask<EncodedTake>({ type: 'store', name, chans, rate, as, kbps, bits });
+  /** A finished song in each format, one after another (MP3 320, FLAC 24-bit, WAV 16-bit). `chans` are handed over, not copied. */
+  finish = (chans: Float32Array<ArrayBuffer>[], rate: number, files: { name: string; as: 'flac' | 'mp3' | 'wav' }[]) =>
+    this.ask<void>({ type: 'finish', chans, rate, files }, chans.map((c) => c.buffer));
   mp3 = (chans: Float32Array[], rate: number, kbps: number) => this.ask<Blob>({ type: 'mp3', chans, rate, kbps });
   put = (name: string, blob: Blob) => this.ask<void>({ type: 'put', name, blob });
   get = (name: string) => this.ask<Blob | null>({ type: 'get', name });

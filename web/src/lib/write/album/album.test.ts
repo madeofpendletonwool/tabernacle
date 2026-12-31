@@ -4,7 +4,8 @@ import { mapTrack, observe, between } from './cohesion';
 import { songFacts } from './facts';
 import fixture from './facts.fixture.json';
 import { couldCut, goalText, paceLines, PRESETS, progress, rpmDates, rpmYear, songsToGo, timeLeft, trackSeconds, deadlineText } from './goal';
-import { earlyTakes, missing, suggestStage, trackMissing, trackStage } from './stage';
+import { mixedAs, type Playable } from './print';
+import { earlyTakes, missing, staleMix, suggestStage, trackMissing, trackStage } from './stage';
 import { applyTemplate, previewTemplate, setupOf } from './template';
 import type { Album, AlbumSong, AlbumTrack, SongFacts } from './types';
 
@@ -32,10 +33,30 @@ const feb = rpmDates(2027);
 const album = (tracks: AlbumTrack[], p: Partial<Album> = {}) => ({ goal: RPM, preset: 'rpm-album' as const, ...feb, tracks, ...p });
 
 describe('what is in a song', () => {
-  for (const c of fixture) it(`matches the server: ${c.name}`, () => expect(songFacts(c.structure as unknown as DraftStructure, c.takes, c.mix ?? '')).toEqual(c.want));
+  for (const c of fixture)
+    it(`matches the server: ${c.name}`, () => {
+      const structure = c.structure as unknown as DraftStructure;
+      expect(songFacts(structure, c.takes, c.mix ?? '', c.song && mixedAs(c.print, { structure, ...(c.song as Omit<Playable, 'structure'>) }))).toEqual(c.want);
+    });
 });
 
 describe('stages', () => {
+  it('go back when the mix isn’t what was mixed down', () => {
+    const f = facts({ tracks: [T('vocal'), T('bass')], takes: ['2027-02-03T10:00:00Z'], mix: '2027-02-05T10:00:00Z' });
+    const last = (x: SongFacts) => [staleMix(x), suggestStage(x), missing(x, { key: 'G', bpm: 90 }).at(-1)?.text];
+    // No code: by the times, as before there were any.
+    expect(last(f)).toEqual(['', 'mixed', 'not arranged']);
+    expect(last({ ...f, last: '2027-02-06T10:00:00Z' })).toEqual(['recorded', 'tracked', 'the mixdown is older than the last take']);
+    expect(last({ ...f, mixed: 'same' })[0]).toBe('');
+    expect(last({ ...f, mixed: 'changed' })).toEqual(['changed', 'tracked', 'the mix has changed since the mixdown']);
+    expect(last({ ...f, mixed: 'changed', last: '2027-02-06T10:00:00Z' })[0]).toBe('recorded');
+    // A take that was in the mixdown, but took longer to arrive.
+    expect(last({ ...f, mixed: 'same', last: '2027-02-06T10:00:00Z' })[0]).toBe('');
+    expect(staleMix(facts())).toBe('');
+    // Called done by hand: still said.
+    expect(trackMissing(track({}, { stage: 'done', facts: { ...f, mixed: 'changed' } })).map((m) => m.code)).toEqual(['old-mixdown']);
+    expect(trackMissing(track({}, { stage: 'done', facts: f }))).toEqual([]);
+  });
   it('follow the contents', () => {
     expect(suggestStage(facts({ sections: 0, lines: 0 }))).toBe('idea');
     expect(suggestStage(facts({ sections: 1 }))).toBe('idea');

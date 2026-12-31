@@ -13,7 +13,7 @@ export interface Estimate {
 
 /** Minutes for one: a section's words, a part. Setting up is in there. Takes and listening go by the song's length on top. */
 const GUESS: Record<StepKind, number> = {
-  chords: 10, words: 15, sections: 15, arrange: 15, tracks: 4, practise: 5, take: 5, listen: 3, mix: 20, decide: 3,
+  chords: 10, words: 15, sections: 15, arrange: 15, tracks: 4, practise: 5, take: 5, listen: 3, rough: 5, mix: 20, decide: 3, master: 10, export: 5,
   start: 20, idea: 15, noodle: 15, new: 15,
 };
 /** Times through the song. A part: once to warm up, two takes. */

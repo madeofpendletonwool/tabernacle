@@ -55,8 +55,9 @@ func queryFileHashes(db interface {
 		return nil, nil // from before score files
 	}
 	q := "SELECT sha256 FROM song_files"
-	// Notebook recordings (migration 20) and takes on tracks (21) are files too.
-	for _, tbl := range []string{"draft_clips", "draft_takes"} {
+	// Notebook recordings (migration 20), takes on tracks (21) and album
+	// covers (26) are files too.
+	for _, tbl := range fileTables[1:] {
 		if err := db.QueryRow("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?", tbl).Scan(&n); err != nil {
 			return nil, err
 		}

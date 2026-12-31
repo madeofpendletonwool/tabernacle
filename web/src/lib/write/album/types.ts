@@ -25,6 +25,10 @@ export interface SongFacts {
   takes: string[];
   last?: string;
   mix: string;
+  /** Its levels have been set by a rough mix. (Absent on copies kept from before.) */
+  rough?: boolean;
+  /** The song still plays what the mixdown was made from, or doesn't (print.ts); absent: there's no telling. */
+  mixed?: 'same' | 'changed';
 }
 
 /** Met by `min` tracks or `sec` seconds, whichever comes first (null: doesn't count). */
@@ -55,6 +59,83 @@ export interface AlbumSong {
   /** Set by hand ('' = worked out from the facts). */
   stage: Stage;
   facts: SongFacts | null;
+  /** Its latest mixdown. */
+  mix?: AlbumMix | null;
+}
+
+export interface AlbumMix {
+  uid: string;
+  url: string;
+  mime: string;
+  size: number;
+  duration_ms: number;
+  created_at: string;
+}
+
+// ---- mastering (master.ts; albumfinish.go checks the same) ----
+
+/** How the album's finished: a few plain choices. */
+export interface AlbumFinish {
+  loudness: 'gentle' | 'even' | 'loud' | 'asis';
+  /** Songs meant to be quiet stay quieter. */
+  quiet: boolean;
+  /** Nudge the tone of songs far from the rest. */
+  tone: boolean;
+  /** For the files' tags. */
+  year?: number;
+  /** The track to send as the album's one MP3. */
+  pick?: number;
+}
+
+/** What the person set for one song (seconds in its mixdown, dB); absent = worked out. */
+export interface TrackFinish {
+  start?: number;
+  end?: number;
+  fade_in?: number;
+  fade_out?: number;
+  gap?: number;
+  nudge?: number;
+}
+
+/** What's in a mixdown: loudness and true peak, how much low and top end against the middle (dB), where the sound starts and ends. */
+export interface Heard {
+  lufs: number;
+  peak: number;
+  low: number;
+  high: number;
+  seconds: number;
+  start: number;
+  end: number;
+  /** It stops while it's still loud. */
+  cut: boolean;
+  clips: number;
+}
+
+export interface MasterResult {
+  /** The settings it was made with. */
+  key: string;
+  gain: number;
+  low: number;
+  high: number;
+  /** How it came out. */
+  lufs: number;
+  peak: number;
+  /** The most the limiter turned it down, dB, and for what share of the time. */
+  limited: number;
+  share: number;
+  at: string;
+}
+
+/** A song's master: the recipe, not audio. Of the mixdown `mix`. */
+export interface TrackMaster {
+  mix: string;
+  heard: Heard;
+  result?: MasterResult;
+}
+
+export interface AlbumCover {
+  url: string;
+  size: number;
 }
 
 /** A song on the album, or (song null, not gone) a placeholder with what's planned for it. */
@@ -71,6 +152,8 @@ export interface AlbumTrack {
   mood: string;
   /** For a song not written here (one that is has its own). */
   stage: Stage;
+  finish?: TrackFinish | null;
+  master?: TrackMaster | null;
 }
 
 export interface AlbumRef {
@@ -99,6 +182,8 @@ export interface Album {
   created_at: string;
   updated_at: string;
   tracks: AlbumTrack[];
+  finish?: AlbumFinish | null;
+  cover?: AlbumCover | null;
 }
 
 export interface AlbumPatch {
@@ -119,6 +204,7 @@ export interface AlbumPatch {
   undismiss?: boolean;
   template_id?: number | null;
   archived?: boolean;
+  finish?: AlbumFinish;
 }
 
 export interface TrackPatch {
@@ -131,6 +217,9 @@ export interface TrackPatch {
   mood?: string;
   stage?: Stage;
   position?: number;
+  /** null: as if never set. */
+  finish?: TrackFinish | null;
+  master?: TrackMaster | null;
 }
 
 // ---- sound templates ----

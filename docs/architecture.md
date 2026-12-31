@@ -121,6 +121,7 @@ make test   # go vet/test, vitest, svelte-check
   | `POST /api/albums/{id}/tracks` | a song (`song_id`) or a placeholder |
   | `PATCH`, `DELETE /api/albums/{id}/tracks/{track}` | plan, note, energy, mood; take it off |
   | `POST /api/albums/{id}/tracks/{track}/start` | the placeholder becomes a draft |
+  | `GET`, `PUT`, `DELETE /api/albums/{id}/cover` | its picture |
   | `GET`, `POST /api/templates`, `PATCH`, `DELETE /api/templates/{id}` | sound templates |
 
 - **Stage, not status.** Drafts used to have a status (idea, writing, demo, done) that only the
@@ -135,12 +136,48 @@ make test   # go vet/test, vitest, svelte-check
   the stage each thing holds back), `goal.ts` (goals, pace, what could be cut), `cohesion.ts` (the
   map's rules, on the setlist builder's `transition`) and `template.ts` (`setupOf`,
   `applyTemplate`, which changes a structure in place inside one `doc.edit`).
+- **Rough mix** (`lib/write/studio/roughmix.ts`, pure). `roughrun.ts` renders each part by itself through the
+  studio's own graph (`renderMix` with `only`), hands it to `sound.worker.ts` and lets go of it: dry first, to pick effects,
+  then through them, to set levels, then a short stretch of the whole both ways. Parts render two or three
+  side by side where there's memory. They're rendered `bare`, without the master's limiter: it's a worklet, a browser
+  runs every render's worklets on one thread, and side by side they took longer than in turn.
+  - `rough` in the draft's structure is what it last set (level, pan, a hash of its effects, by track). A
+    setting that still equals that, or was never touched, may be set again; anything else is the person's (`whose()`).
+    It's additive, so `v` stays 2: an older cached app carries it through a merge untouched.
+  - `loudness.ts` is ITU-R BS.1770-4 with EBU R128's gates, true peak (four times oversampled) and the limiter,
+    tested on the standard's reference tones. `sound.ts` hears tone by octave, noise, spread and clipping.
+- **Finishing an album** (`albumfinish.go`, `album/master.ts`, `export.ts`, `finishing.svelte.ts`; migration 26).
+  `albums.finish`, `album_tracks.finish` (what the person set) and `album_tracks.master` (what was heard in which mixdown,
+  and what was made of it) are JSON, checked strictly in Go and mirrored in `album/types.ts`; sending `null` clears one.
+  - **A master isn't stored as audio.** It's the mixdown plus a recipe (target, two shelves, limiter), and `makeMaster`
+    gives the same samples each time. So there's no second copy of an album in anyone's storage, and nothing to
+    clean up. `settingsKey` and the mixdown's uid say when it's out of date; trims, fades and gaps don't count,
+    as they're applied after.
+  - Every song is heard before any is mastered, as the tone rule needs the album's median. Each is sent as
+    it's done, so a closed tab carries on. Mastering one again doesn't make the others stale.
+  - One song is decoded at a time. An export encodes to a folder of its own in `TakeFiles`, without labels, named by a
+    hash of everything that changes the audio, so a new title or cover costs nothing. `zip.ts` stores rather than
+    packs, and is made of those files, not of copies. `tags.ts` writes ID3v2.3, FLAC comments and picture, and WAV's `LIST`.
+  - `PUT`, `GET`, `DELETE /api/albums/{id}/cover`: decoded, drawn at up to 1600 px and encoded again as JPEG; the size is
+    checked before it's unpacked. It's in `album_covers`, one of `fileTables`: collected, backed up, and counted in its owner's storage.
+  - The library export has the settings and cover, not the masters.
+- **Whether a mixdown is still the song** (`album/print.ts`, `mixprint.go`; `draft_takes.print`, migration 26). A
+  mixdown carries a code for everything that decides how the song sounds, taken from exactly what was
+  rendered, without recordings that couldn't be fetched. `mixedAs` compares it with the draft as it is: `SongFacts.mixed`
+  is `same`, `changed`, or absent when there's no telling (no code, or another version's), and then the time the last take arrived decides, as
+  it did before. `staleMix` in `stage.ts` is the one place that reads it.
+  - Both sides turn the song into the same short text (`printText`) and hash it. It's made of what's heard, not of the
+    JSON: defaults are filled in, muted and empty things left out, chords only while a part of the band plays them, numbers rounded to
+    thousandths. So undo, key order or an older app saving the same song don't make a mixdown old.
+    Cutting a region in two without changing anything else does.
+  - `print.fixture.json` is one song with a list of changes, each marked as heard or not, and the code both sides must
+    get. Whatever changes the text also raises `PRINT_V` (and `mixPrintV`).
 - **When a take was made** (migration 24): `draft_takes.recorded_at` and `draft_clips.recorded_at`
   are when it was played, by the device (`recorded_at`, with `sent_at`: what its clock shows now).
   `deviceTime` in `takes.go`: a clock more than 10 minutes off is corrected by as much, the future
   becomes now, and nonsense is dropped, never refused. Empty (older takes, older apps) means
   `created_at` stands in. It's kept by a copy, a suggested part and a memo put on a track. The early-take
-  note uses it; whether a mixdown is up to date still goes by when takes arrived.
+  note uses it.
 - **Tracks a song doesn't need**: `unused: true` on the track. It means something only while there's
   nothing to hear on it, so a take settles any contradiction, and recording on it clears it. A field on
   the track (not a deleted track, nor a list elsewhere) keeps its sound, is an ordinary edit with undo,
@@ -169,6 +206,8 @@ make test   # go vet/test, vitest, svelte-check
   | --- | --- |
   | Stages behind it, from idea to mixed (0 to 4) | 6 each, up to double as the deadline nears |
   | Only one part missing / every part recorded / only to say it's done | +12 / +10 / +16 |
+  | A rough mix, being one press | +4 |
+  | Mastering or exporting: later is better / every song is mixed / some aren't | up to +30 / +25 / -25 |
   | On an album: with a deadline, starting soon, without a deadline | +20, +15, +10 |
   | Loud session: needs noise / a part plugged straight in | +24 / +16 |
   | Recording, writing, chords before words | +12, +8, +4 |
@@ -181,11 +220,16 @@ make test   # go vet/test, vitest, svelte-check
   | Sessions running on it, after the first (after the third if something got finished) | -10 each, up to -40 |
   | Turned down with *Something else* in the last 36 hours | -30 |
 
+  The list is these in order, with two exceptions: a song already in it steps back 12, and after four
+  of a kind (a rough mix and a mixdown are one kind) the best of the other work comes first, so ten
+  songs to listen to don't hide mastering the album.
+
   `pace.ts` is the time a step takes (`from: 'guess'` or `'you'`), `done.ts` what changed between two
   `SongFacts`, `clock.ts` when a session is over. `session.svelte.ts` is the running session, all of
   it in `localStorage` (`tbn-session-{user}`) so a reload picks it up; the draft editor reports its
-  facts with `saw()`. `/write/{id}?go=words|chords|sections|arrange|tracks|mix|listen|practise|decide`
-  lands in the editor at that place. A new kind of step (a rough mix, say) needs a `StepKind`, a
+  facts with `saw()`. `/write/{id}?go=words|chords|sections|arrange|tracks|rough|mix|listen|practise|decide`
+  lands in the editor at that place, and
+  `/write/albums/{id}?go=finish` on the album's last tab. A new kind of step needs a `StepKind`, a
   guess in `pace.ts`, a line in `steps()` and a place to land.
 - Extending it: Bump `v` and migrate in `migrate` (Go) and `migrateStructure` (TS) when a change
   isn't additive.

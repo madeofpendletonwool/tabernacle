@@ -128,7 +128,22 @@ type MixSettings struct {
 	Limiter bool    `json:"limiter"`
 }
 
+// RoughMark: what a rough mix set, by track and by part of the jam; only
+// what it set. FX stands for the effects (a short hash the browser makes).
+type RoughMark struct {
+	Tracks map[string]RoughTrack `json:"tracks,omitempty"`
+	Jam    map[string]float64    `json:"jam,omitempty"`
+	Mix    *MixSettings          `json:"mix,omitempty"`
+}
+
+type RoughTrack struct {
+	Vol *float64 `json:"vol,omitempty"`
+	Pan *float64 `json:"pan,omitempty"`
+	FX  string   `json:"fx,omitempty"`
+}
+
 var (
+	roughFxRe    = regexp.MustCompile(`^[a-z0-9]{0,16}$`)
 	trackKinds   = map[string]bool{"vocal": true, "acoustic": true, "electric": true, "bass": true, "keys": true, "drums": true, "other": true}
 	ampModels    = map[string]bool{"clean": true, "crunch": true, "lead": true, "bass": true}
 	delayNotes   = map[string]bool{"16": true, "8": true, "8d": true, "4": true}
@@ -195,6 +210,32 @@ func (st *DraftStructure) checkTracks() error {
 	}
 	if m := st.Mix; m != nil && !within(m.Vol, 0, 1.5) {
 		return badDraft("the master volume is 0 to 1.5")
+	}
+	return st.checkRough(ids)
+}
+
+// checkRough: tracks that are gone are let go of.
+func (st *DraftStructure) checkRough(tracks map[string]bool) error {
+	m := st.Rough
+	if m == nil {
+		return nil
+	}
+	for id, t := range m.Tracks {
+		if !sectionIDRe.MatchString(id) || !tracks[id] {
+			delete(m.Tracks, id)
+			continue
+		}
+		if t.Vol != nil && !within(*t.Vol, 0, 1.5) || t.Pan != nil && !within(*t.Pan, -1, 1) || !roughFxRe.MatchString(t.FX) {
+			return badDraft("the rough mix's notes are wrong")
+		}
+	}
+	for p, v := range m.Jam {
+		if !jamPartNames[p] || !within(v, 0, 1) {
+			return badDraft("the rough mix's notes are wrong")
+		}
+	}
+	if m.Mix != nil && !within(m.Mix.Vol, 0, 1.5) {
+		return badDraft("the rough mix's notes are wrong")
 	}
 	return nil
 }

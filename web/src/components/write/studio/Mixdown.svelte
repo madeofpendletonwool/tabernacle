@@ -4,6 +4,8 @@
   import { onDestroy } from 'svelte';
   import Icon from '../../Icon.svelte';
   import Modal from '../../Modal.svelte';
+  import { mixPrint } from '../../../lib/write/album/print';
+  import { albums } from '../../../lib/write/album/albums.svelte';
   import { jam } from '../../../lib/write/jam/engine.svelte';
   import type { JamSource } from '../../../lib/write/jam/engine.svelte';
   import { fmtClock } from '../../../lib/write/capture.svelte';
@@ -20,6 +22,10 @@
   let kbps = $state(256);
   let looped = $state(false);
   let attach = $state(true);
+  /** Kept without loss: what mastering an album starts from. Asked for when it's on one. */
+  let onAlbum = $derived(albums.with(studio.doc.id).some((a) => !a.archived));
+  let whole = $state<boolean | null>(null);
+  let lossless = $derived(whole ?? onAlbum);
   let busy = $state('');
   let error = $state('');
   let done = $state<{ peak: number; seconds: number; size: number; took: number; missing: number; attached: boolean } | null>(null);
@@ -38,6 +44,9 @@
       const { get, missing } = await studio.buffersAt(rate);
       const src = $state.snapshot(source()) as JamSource;
       const job: MixJob = { source: src, jam: src.structure.jam, audio: get, rate, ...(looped && jam.loop ? { range: [...jam.loop] as [number, number] } : {}) };
+      // What's about to be rendered, whatever is changed while it is: without the recordings that couldn't be fetched, so it isn't taken for the whole song.
+      const there = { ...src.structure, tracks: src.structure.tracks?.map((t) => ({ ...t, regions: t.regions.filter((r) => r.takes[r.pick] && get(r.takes[r.pick].take)) })) };
+      const print = mixPrint({ structure: there, bpm: src.bpm, time_signature: src.timeSig, feel: src.feel, capo: src.capo });
       const name = fileName(title);
       let size = 0;
       let mix: Rendered | null = null;
@@ -67,9 +76,9 @@
       if (mix && wantAttach) {
         busy = 'Attaching it to the draft…';
         const uid = newTakeUid();
-        // MP3, so it starts quickly for whoever presses play, on any connection.
-        const enc = await files.store(uid + '.bin', mix.chans, rate, 'mp3', 192);
-        await studio.attachMix(uid, `${title} (mixdown)`.slice(0, 80), 2, rate, enc);
+        // MP3 starts quickly for whoever presses play, on any connection; FLAC keeps everything.
+        const enc = await files.store(uid + '.bin', mix.chans, rate, lossless ? 'flac' : 'mp3', 192);
+        await studio.attachMix(uid, `${title} (mixdown)`.slice(0, 80), 2, rate, enc, print);
         attached = true;
       }
       done = { peak: mix ? peakOf(mix.chans) : 0, seconds: mix?.seconds ?? 0, size, took: (performance.now() - t0) / 1000, missing: missing.length, attached };
@@ -82,7 +91,7 @@
   onDestroy(() => preview && URL.revokeObjectURL(preview));
   const FORMATS: { id: Format; label: string; note: string }[] = [
     { id: 'mp3', label: 'MP3', note: 'To send round' },
-    { id: 'wav16', label: 'WAV, 16-bit', note: 'CD quality' },
+    { id: 'wav16', label: 'WAV, 16-bit', note: 'Opens in any program' },
     { id: 'wav24', label: 'WAV, 24-bit', note: 'For mastering' },
     { id: 'stems16', label: 'Stems, 16-bit', note: 'Each part, zipped' },
     { id: 'stems24', label: 'Stems, 24-bit', note: 'For another DAW' },
@@ -106,6 +115,7 @@
     {#if jam.loop}<label class="row check"><input type="checkbox" bind:checked={looped} disabled={!!busy} /> Only the loop (bars {jam.loop[0] + 1}–{jam.loop[1]})</label>{/if}
     {#if !readOnly && !(looped && jam.loop)}
       <label class="row check"><input type="checkbox" bind:checked={attach} disabled={!!busy} /> Attach it to the draft: people it’s shared with can press play{studio.doc.meta.mix ? ' (replaces the last one)' : ''}</label>
+      {#if attach}<label class="row check"><input type="checkbox" checked={lossless} disabled={!!busy} onchange={(e) => (whole = e.currentTarget.checked)} /> Attach it in full quality, for the album (about 10 MB a minute; otherwise a small MP3)</label>{/if}
     {/if}
     {#if busy}<p class="state"><span class="spin"></span> {busy}</p>{/if}
     {#if error}<p class="err">{error}</p>{/if}

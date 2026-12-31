@@ -207,6 +207,8 @@ export interface DraftStructure {
   /** Recorded audio tracks (up to 8), and the master strip. */
   tracks?: Track[];
   mix?: MixSettings;
+  /** What the last rough mix set, to know what's been changed by hand since. */
+  rough?: RoughMark;
 }
 
 // ---- audio tracks (tracks.go checks the same shape) ----
@@ -279,6 +281,13 @@ export interface MixSettings {
   limiter: boolean;
 }
 
+/** What a rough mix set (studio/roughmix.ts): only what it set, by track and jam part; `fx` stands for the effects. */
+export interface RoughMark {
+  tracks?: Record<string, { vol?: number; pan?: number; fx?: string }>;
+  jam?: Partial<Record<PartName, number>>;
+  mix?: MixSettings;
+}
+
 /** Where and how a take was recorded (takes.go TakeRec). */
 export interface TakeRec {
   track?: string;
@@ -321,6 +330,8 @@ export interface Take {
   url: string;
   has_peaks: boolean;
   can_delete: boolean;
+  /** A mixdown's: a code for what it was made from (album/print.ts); absent: not known. */
+  print?: string;
 }
 
 export interface TakeUpload {

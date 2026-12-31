@@ -228,7 +228,7 @@ export async function measureTracks(sr: number, tracks: Track[]): Promise<void> 
 }
 const known = (key: string) => lateness.get(key) ?? 0;
 /** How much later than scheduled the mix comes out of the graph: the jam's desk, then the master's. */
-export const mixLate = (sr: number) => known(`jam@${sr}`) + known(`master@${sr}`);
+export const mixLate = (sr: number, master = true) => known(`jam@${sr}`) + (master ? known(`master@${sr}`) : 0);
 
 // ---- the master ----
 

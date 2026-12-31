@@ -280,7 +280,7 @@ export class DraftStore {
               key: l.draft.key,
               stage: l.draft.stage,
               // What's in it has changed since: the server says when it's been sent.
-              facts: factsOfDraft(l.draft, l.draft.structure),
+              facts: factsOfDraft(l.draft, l.draft),
               updated_at: new Date(l.at).toISOString(),
             }
           : s;
