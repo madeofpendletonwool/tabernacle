@@ -2,8 +2,9 @@
   // Noodle: listens while you play, keeps the last stretch when you say so,
   // and afterwards shows what was played, the ideas that came back first.
   // Everything stays on this device until it's kept (lib/write/noodle/).
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import Icon from '../components/Icon.svelte';
+  import SessionChip from '../components/write/session/SessionChip.svelte';
   import Meter from '../components/write/studio/Meter.svelte';
   import { fmtClock } from '../lib/write/capture.svelte';
   import { canReachServer } from '../lib/offline/data.svelte';
@@ -11,6 +12,7 @@
   import { KEEP_DAYS, noodle, REACH } from '../lib/write/noodle/noodle.svelte';
   import type { FoundIdea } from '../lib/write/noodle/phrases';
   import { input, type Channels } from '../lib/write/studio/input.svelte';
+  import { session as working } from '../lib/write/session/session.svelte';
   import { loadPedals, pedalOf } from '../lib/write/studio/pedals';
 
   let online = $derived(canReachServer());
@@ -35,6 +37,19 @@
     const was = document.title;
     document.title = '● Listening';
     return () => (document.title = was);
+  });
+
+  // A working session knows it's in use, and what was kept.
+  $effect(() => {
+    working.busy = on ? 'recording' : '';
+    return () => (working.busy = '');
+  });
+  let had = -1;
+  $effect(() => {
+    if (!noodle.loaded) return;
+    const n = noodle.keeps.length;
+    if (had >= 0 && n > had) untrack(() => working.addKept(n - had));
+    had = n;
   });
 
   let flash = $state(0);
@@ -164,6 +179,7 @@
       {#if session}<button class="btn ghost" onclick={() => noodle.close()}>All sessions</button>{/if}
     {/if}
     <span class="grow"></span>
+    <span class="time" class:on><SessionChip still={on} /></span>
     {#if on}<button class="btn stop" onclick={() => noodle.stop()}><Icon name="stop" size={14} /> Stop listening</button>{/if}
   </header>
 
@@ -269,6 +285,15 @@
     gap: 10px;
     min-height: 38px;
     flex: none;
+  }
+  .time {
+    display: contents;
+  }
+  /* (No room next to Stop.) */
+  @media (max-width: 640px) {
+    .time.on {
+      display: none;
+    }
   }
   .grow {
     flex: 1;

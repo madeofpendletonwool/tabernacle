@@ -48,7 +48,10 @@
   import SoundSheet from '../components/write/album/SoundSheet.svelte';
   import { albumApi } from '../lib/write/album/api';
   import { albums } from '../lib/write/album/albums.svelte';
-  import { factsOfDraft } from '../lib/write/album/facts';
+  import { factsOfDraft, sectionWithout } from '../lib/write/album/facts';
+  import { change } from '../lib/write/session/done';
+  import { session } from '../lib/write/session/session.svelte';
+  import { loadLeft, saveLeft } from '../lib/write/studio/tracking';
   import { songStage } from '../lib/write/album/stage';
   import { applyTemplate } from '../lib/write/album/template';
   import type { SoundTemplate } from '../lib/write/album/types';
@@ -114,6 +117,8 @@
         if (l?.refused) orphan = fieldsOf(l.draft);
         if (doc) doc.takeIn(d);
         else opened(new DraftDoc(d));
+        // What was on this device wasn't the latest: what others did, or another device, isn't this session's.
+        if (!known && !l?.pending) session.rebase(draftId, seen()!, change);
       },
     )
     .catch(async (e) => {
@@ -301,7 +306,8 @@
   });
 
   let f = $derived(doc?.fields);
-  let stage = $derived(f && doc ? songStage({ stage: f.stage, facts: factsOfDraft(doc.meta, f.structure) }) : null);
+  let facts = $derived(f && doc ? factsOfDraft(doc.meta, f.structure) : null);
+  let stage = $derived(f && facts ? songStage({ stage: f.stage, facts }) : null);
   let sections = $derived(f?.structure.sections ?? []);
   let beats = $derived(beatsPerBar(f?.time_signature));
   let readOnly = $derived(!doc || doc.readOnly);
@@ -312,7 +318,60 @@
   let map = $derived(tempoMapOf(tl));
   let playing = $derived(jam.playing && jam.owner === id);
   let canTrack = $derived(!readOnly && !!doc?.fields.structure.tracks?.length && tl.length > 0);
-  let asked = untrack(() => router.query.has('tracking'));
+  let asked = $state(untrack(() => router.query.has('tracking')));
+
+  // ---- a working session (lib/write/session/): sent here for one thing, and what comes of it ----
+  const known = untrack(() => !!session.active?.songs[draftId]);
+  const seen = () => (f && facts ? { title: f.title || 'Untitled', stage: f.stage, facts } : null);
+  $effect(() => {
+    const now = seen();
+    if (!now || !session.active) return;
+    const { created_at } = doc!.meta;
+    untrack(() => {
+      if (Date.parse(created_at) > session.active!.started - 120_000) session.made(draftId, now.title);
+      session.saw(draftId, now, change);
+    });
+  });
+  $effect(() => {
+    session.busy = studio?.rec ? 'recording' : playing ? 'playing' : '';
+  });
+  onDestroy(() => (session.busy = ''));
+  /** Opened again for another part. */
+  let trackingRun = $state(0);
+  $effect(() => {
+    if (!doc || router.path !== `/write/${draftId}`) return;
+    const go = router.query.get('go');
+    const part = router.query.get('part');
+    if (go) untrack(() => land(go));
+    else if (part)
+      untrack(() => {
+        const l = loadLeft(draftId);
+        saveLeft(draftId, { ...l, track: part, item: l.track === part ? l.item : '', skipped: l.skipped.filter((k) => !k.startsWith(`${part}@`)) });
+        router.go(`/write/${draftId}?tracking=1`, true);
+        trackingRun++;
+        asked = true;
+      });
+  });
+  function land(go: string) {
+    tracking = mixdown = sounding = briefing = false;
+    router.go(`/write/${draftId}`, true);
+    const arranging = ['arrange', 'tracks', 'mix', 'listen', 'practise'].includes(go);
+    view = arranging ? 'arrange' : 'write';
+    if (go === 'mix') mixerOpen = true;
+    if (go === 'tracks' && !f!.structure.tracks?.length && !readOnly) sounding = true;
+    if (arranging) return;
+    if (go === 'words' || go === 'chords') {
+      setLyricTab(go);
+      if (go === 'words') void warmLyrics();
+      currentId = sectionWithout(f!.structure, go) ?? currentId;
+    }
+    // (Once it's drawn.)
+    setTimeout(() => {
+      const at = document.querySelector<HTMLElement>(go === 'decide' ? '.mix' : go === 'sections' ? '.sections .add, .add' : `#sec-${CSS.escape(currentId)}`);
+      at?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      if (go === 'words') [...(at?.querySelectorAll<HTMLInputElement>('.words input') ?? [])].at(-1)?.focus({ preventScroll: true });
+    }, 120);
+  }
   $effect(() => {
     if (asked && studio && canTrack) {
       asked = false;
@@ -884,7 +943,7 @@
   {/if}
 {/snippet}
 
-{#if tracking && ui && studio}<ui.Tracking {studio} {online} onclose={stopTracking} />{/if}
+{#if tracking && ui && studio}{#key trackingRun}<ui.Tracking {studio} {online} onclose={stopTracking} />{/key}{/if}
 {#if !doc || doc.gone}
   <div class="page">
     {#if error || doc?.gone}<p class="note">{error || 'This draft is gone, or not shared with you any more.'}</p>{:else}<p class="muted">Opening…</p>{/if}

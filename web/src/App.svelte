@@ -55,6 +55,9 @@
   const loadAlbum = () => import('./pages/Album.svelte');
   const loadNoodle = () => import('./pages/Noodle.svelte');
   import { installDrafts } from './lib/write/drafts.svelte';
+  import { session, watchSession } from './lib/write/session/session.svelte';
+  import SessionChip from './components/write/session/SessionChip.svelte';
+  const loadSession = () => import('./components/write/session/SessionSheet.svelte');
   import { social, watchCounts } from './lib/social.svelte';
   import { badge } from './lib/social';
 
@@ -111,6 +114,11 @@
   $effect(() => {
     const u = auth.user;
     if (u && !batchWindow) return untrack(() => watchCounts());
+  });
+
+  // A writing session goes on through a reload, and ends by itself if it's long over.
+  $effect(() => {
+    if (auth.user && !batchWindow) return watchSession();
   });
 
   // A reload rejoins the band session this tab was in.
@@ -276,6 +284,7 @@
 <UpdatePrompt />
 <BandLayer />
 <ToolLayer />
+{#if session.sheet && auth.user}{#await loadSession() then m}<m.default />{:catch}<!-- (Not on this device: it's offline.) -->{/await}{/if}
 
 {#if publicToken}
   {#key publicToken}<PublicView token={publicToken} />{/key}
@@ -335,15 +344,19 @@
           <Icon name="search" size={15} /><span class="lbl">Search</span><kbd>{isMac ? '⌘' : 'Ctrl+'}K</kbd>
         </button>
       {/if}
+      <SessionChip still={session.busy === 'recording'} />
       <SyncStatus />
       <!-- On a desktop the tools are under More and the theme in the account menu; a running metronome stays in sight. -->
       {#if !chrome.phone && metro.running}
         <a class="metro" href="/metronome" title="The metronome is playing"><Icon name="metronome" size={16} />{metro.bpm}</a>
       {:else if chrome.phone && !reading}
         <span class="header-tools"><HeaderTools /></span>
-        <button class="btn ghost icon theme" onclick={toggleTheme} aria-label="Toggle light/dark theme" title="Toggle theme">
-          <Icon name={prefs.theme === 'dark' ? 'sun' : 'moon'} />
-        </button>
+        <!-- (Its place goes to the time left.) -->
+        {#if !session.active}
+          <button class="btn ghost icon theme" onclick={toggleTheme} aria-label="Toggle light/dark theme" title="Toggle theme">
+            <Icon name={prefs.theme === 'dark' ? 'sun' : 'moon'} />
+          </button>
+        {/if}
       {/if}
       <AccountMenu />
     </div>

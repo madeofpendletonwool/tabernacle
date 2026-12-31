@@ -16,8 +16,11 @@ export interface SongFacts {
   arranged: boolean;
   /** 1..5: the arrangement's, weighted by bars; null if none is set. */
   energy: number | null;
-  /** Regions heard on each; `unused`: there are none, and the song doesn't need any. */
-  tracks: { name: string; kind: TrackKind; regions: number; unused?: boolean }[];
+  /**
+   * Regions heard on each; `unused`: there are none, and the song doesn't need any; `direct`: its
+   * amp is on, so it's plugged straight in and makes no noise in the room. (No id: a copy kept from before.)
+   */
+  tracks: { id?: string; name: string; kind: TrackKind; regions: number; unused?: boolean; direct?: boolean }[];
   /** When the takes heard in the song were recorded, oldest first, when the last of them reached the server, and the mixdown ('' = none). */
   takes: string[];
   last?: string;

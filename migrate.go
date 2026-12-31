@@ -992,6 +992,42 @@ END;`,
 	`
 ALTER TABLE draft_takes ADD COLUMN recorded_at TEXT;
 ALTER TABLE draft_clips ADD COLUMN recorded_at TEXT;`,
+
+	// 25: working sessions and notes to self (work.go), each person's own.
+	// uid is made on the device. units: how many of a step's thing got
+	// finished. A note that's been dealt with stays as an empty one.
+	`
+CREATE TABLE work_sessions (
+	id         INTEGER PRIMARY KEY,
+	owner_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	uid        TEXT NOT NULL,
+	started_at TEXT NOT NULL,
+	ended_at   TEXT NOT NULL,
+	minutes    INTEGER NOT NULL,
+	quiet      INTEGER NOT NULL DEFAULT 0,
+	UNIQUE (owner_id, uid)
+);
+CREATE INDEX work_sessions_at ON work_sessions(owner_id, started_at);
+
+CREATE TABLE work_steps (
+	session_id INTEGER NOT NULL REFERENCES work_sessions(id) ON DELETE CASCADE,
+	n          INTEGER NOT NULL,
+	song_id    INTEGER REFERENCES songs(id) ON DELETE SET NULL,
+	kind       TEXT NOT NULL,
+	seconds    INTEGER NOT NULL,
+	units      INTEGER NOT NULL,
+	PRIMARY KEY (session_id, n)
+) WITHOUT ROWID;
+CREATE INDEX work_steps_song ON work_steps(song_id);
+
+CREATE TABLE self_notes (
+	owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	song_id  INTEGER NOT NULL REFERENCES songs(id) ON DELETE CASCADE,
+	body     TEXT NOT NULL,
+	at       TEXT NOT NULL,
+	PRIMARY KEY (owner_id, song_id)
+) WITHOUT ROWID;
+CREATE INDEX self_notes_song ON self_notes(song_id);`,
 }
 
 // migrationsGo[i] runs in the same transaction, after migrations[i].

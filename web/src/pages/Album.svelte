@@ -4,6 +4,7 @@
   import { onMount, untrack } from 'svelte';
   import '../components/write/album/album.css';
   import Icon from '../components/Icon.svelte';
+  import SessionButton from '../components/write/session/SessionButton.svelte';
   import SongPicker from '../components/setlist/SongPicker.svelte';
   import AlbumMap from '../components/write/album/AlbumMap.svelte';
   import AlbumSheet from '../components/write/album/AlbumSheet.svelte';
@@ -149,6 +150,7 @@
         <h1>{a.title}</h1>
         {#if a.artist}<p class="muted">{a.artist}</p>{/if}
       </div>
+      <SessionButton album={a.id} />
       <button class="btn ghost" disabled={!online} onclick={() => (editing = true)}><Icon name="sliders" size={15} /> Details</button>
     </header>
 
@@ -242,6 +244,7 @@
     gap: 12px;
   }
   .t {
+    flex: 1;
     min-width: 0;
   }
   h1 {

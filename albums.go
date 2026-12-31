@@ -72,12 +72,15 @@ type SongFacts struct {
 }
 
 // FactTrack is an audio track, and how many regions are heard on it. Unused:
-// there are none, and the song doesn't need any.
+// there are none, and the song doesn't need any. Direct: its amp is on, so
+// it's an instrument plugged straight in, and makes no noise in the room.
 type FactTrack struct {
+	ID      string `json:"id"`
 	Name    string `json:"name"`
 	Kind    string `json:"kind"`
 	Regions int    `json:"regions"`
 	Unused  bool   `json:"unused,omitempty"`
+	Direct  bool   `json:"direct,omitempty"`
 }
 
 // takeTimes: when a take was recorded (as the device had it; when it arrived,
@@ -164,7 +167,7 @@ func songFacts(st *DraftStructure, takes takeDates) SongFacts {
 	}
 	seen := map[string]bool{}
 	for _, t := range st.Tracks {
-		x := FactTrack{Name: t.Name, Kind: t.Kind}
+		x := FactTrack{ID: t.ID, Name: t.Name, Kind: t.Kind, Direct: t.FX != nil && t.FX.Amp != nil && t.FX.Amp.On}
 		for _, r := range t.Regions {
 			// (A region whose place in the song is gone is silent.)
 			if r.Mute || !items[r.Item] || r.Pick < 0 || r.Pick >= len(r.Takes) {

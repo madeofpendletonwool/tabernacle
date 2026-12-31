@@ -526,6 +526,46 @@ missing ones are added up to the limit of 8. Recordings aren't touched, and it's
 Albums and templates are private to you, and can't be shared (share the songs). If a song shared
 with you is taken back, its track stays in place without its title or anything about it.
 
+### A working session: "I have 25 minutes"
+
+**I have 25 minutes** (on Write, on an album's page and on Home) picks one thing to do with the time
+you have. Say how long (10, 25, 45 or anything else) and whether you can be loud. Both are
+remembered, so next time it's one press and **Start**, which opens the exact place: recording on the
+right part, the section without words, the arranger, the mixer or Noodle. From an album's page it
+only looks at that album.
+
+**Something else** shows the next best; *See more* lists the others. **Quiet** leaves out singing
+and playing out loud. A part whose track has its amp on is plugged straight in, so that can still be
+suggested. With only noisy parts left, it offers listening back.
+
+What it goes by:
+
+- What each song is missing, as on the album's board. The nearer a song is to done, the sooner it
+  comes up, most of all when one part or one mix finishes a stage.
+- The deadline. Early on, starting songs and writing count for more; the later it gets, or the
+  further behind, the more finishing counts. In the last four days it starts nothing new. Songs the
+  goal can do without wait.
+- Before an album's start date it writes and prepares. A take then would count as early.
+- What fits your time, what you left half done, and your notes to yourself. After a few sessions
+  running on one song with nothing finished, another gets a turn.
+
+Times are **a guess** until you've finished three of the same kind (three parts, three sections of
+words); then they go by your own last ones, and say so.
+
+**While it's on**, the header shows the time left. It makes no sound, and doesn't change or open
+anything while you're recording. In the last three minutes it says to wrap up. Press it for what's
+next in the time that's left, ten more minutes, or **Wrap up**. Reloading or closing the laptop
+loses nothing. A session ends by itself 15 minutes after its time if you've stopped, or after 90
+minutes of nothing.
+
+**Wrapping up** shows what got done, worked out from the songs, and takes an optional note to
+yourself ("capo 2, slower"). The note comes back the next time that song is suggested. Skip it if you
+like.
+
+Sessions and notes are only yours: nobody you share a song with sees them. They're in *Download my
+library*. Offline it suggests from the drafts saved on this device, leaves out what needs the server
+(starting an album's placeholder, using an idea), and sends the session later.
+
 ### Privacy and sharing
 
 Drafts are private: they don't show in your library for friends or bands you share it with, in

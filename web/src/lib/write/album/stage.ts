@@ -23,7 +23,7 @@ export const stageRank = (s: RealStage) => STAGES.findIndex((x) => x.id === s);
 
 const heard = (f: SongFacts) => f.tracks.filter((t) => t.regions > 0);
 /** Tracks still to be recorded: not those the song doesn't need. */
-const empty = (f: SongFacts) => f.tracks.filter((t) => !t.regions && !t.unused);
+export const empty = (f: SongFacts) => f.tracks.filter((t) => !t.regions && !t.unused);
 /** The words are sung, or (a vocal track marked as not needed) aren't going to be. */
 const sung = (f: SongFacts) => !f.lines || f.tracks.some((t) => t.kind === 'vocal' && (t.regions > 0 || t.unused));
 
@@ -105,12 +105,12 @@ export function trackStage(t: AlbumTrack): TrackStage {
   return songStage(t.song.written ? t.song : { stage: t.stage, facts: null });
 }
 
-/** What stands between a track and the stages after the one it's at. */
-export function trackMissing(t: AlbumTrack): Missing[] {
-  if (!t.song?.facts) return [];
-  const at = stageRank(trackStage(t).stage);
-  return at === stageRank('done') ? [] : missing(t.song.facts, t.song).filter((m) => stageRank(m.stage) > at);
+/** What stands between a song written here and the stages after the one it's at. */
+export function songMissing(song: Staged & { key: string; bpm: number | null }): Missing[] {
+  const { stage } = songStage(song);
+  return !song.facts || stage === 'done' ? [] : missing(song.facts, song).filter((m) => stageRank(m.stage) > stageRank(stage));
 }
+export const trackMissing = (t: AlbumTrack): Missing[] => (t.song ? songMissing(t.song) : []);
 
 /** The local day (YYYY-MM-DD) of an instant. */
 export function dayOf(iso: string | number | Date): string {

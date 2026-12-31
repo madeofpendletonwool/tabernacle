@@ -14,6 +14,7 @@
   import { band, join, liveInvites, startSession } from '../lib/band/band.svelte';
   import { visibleInvites, type LiveInvite } from '../lib/band/logic';
   import { countdown, gigWhen, greeting, isEmptyHome, newsLine, parseGig, relTime, splitGigs } from '../lib/home';
+  import SessionButton from '../components/write/session/SessionButton.svelte';
   import Icon from '../components/Icon.svelte';
   import SongCard from '../components/home/SongCard.svelte';
   import GroupAvatar from '../components/bands/GroupAvatar.svelte';
@@ -185,6 +186,7 @@
 
   <nav class="tools" aria-label="Quick actions">
     <button class="tool" onclick={() => openSearch()}><span class="ti"><Icon name="search" size={18} /></span>Search</button>
+    <SessionButton tool />
     <a class="tool" href="/write/noodle" title="Listens while you play, and keeps the good bits"><span class="ti"><Icon name="mic" size={18} /></span>Noodle</a>
     <a class="tool" href="/tuner"><span class="ti"><Icon name="fork" size={18} /></span>Tuner</a>
     <a class="tool" href="/metronome"><span class="ti"><Icon name="metronome" size={18} /></span>Metronome</a>

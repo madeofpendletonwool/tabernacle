@@ -46,6 +46,7 @@ func (a *API) Register(mux *http.ServeMux) {
 	a.registerFiles(mux)
 	a.registerDrafts(mux)
 	a.registerAlbums(mux)
+	a.registerWork(mux)
 
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusNotFound, "no such endpoint")

@@ -188,7 +188,7 @@ Everyone can choose **Download my library** in the account menu. It's a zip with
 song (exactly as stored: Ultimate Guitar's markup, `[ch]G[/ch]` for chords and `[Verse]` for
 sections, or plain text), the original file of each Guitar Pro / MusicXML song in `originals/`, and a `manifest.json` with each song's details, your settings for it
 (transpose, capo, diagrams, scroll speed, notes, favorite), your setlists, your
-[albums](writing.md#albums) and sound templates, the artists your songs
+[albums](writing.md#albums) and sound templates, your writing sessions and notes to yourself, the artists your songs
 link to, and your settings on songs others share with you (those songs' text isn't included).
 
 **Restore from export** in the same menu reads that zip back into your account, on this server or

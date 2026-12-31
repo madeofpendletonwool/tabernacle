@@ -6,6 +6,7 @@
   import { onMount, untrack } from 'svelte';
   import Icon from '../../Icon.svelte';
   import Meter from './Meter.svelte';
+  import SessionChip from '../session/SessionChip.svelte';
   import Calibrate from './Calibrate.svelte';
   import { fmtClock } from '../../../lib/write/capture.svelte';
   import { arrangeLayout } from '../../../lib/write/arrange/layout';
@@ -337,6 +338,7 @@
     </select>
     <button class="btn ghost" class:on={round} aria-pressed={round} disabled={!!rec} title="Go round until you stop, a take each time; or stop at the end" onclick={(e) => ((left.round = !round), e.currentTarget.blur())}><Icon name="repeat" size={16} /> <span class="wide">{round ? 'Round and round' : 'Once'}</span></button>
     <span class="grow"></span>
+    <SessionChip still={!!rec} next={phase === 'done'} />
     {#if studio.waiting.length}<span class="muted sent" title="Recordings stay on this device until they’re on the server"><Icon name={online ? 'upload' : 'cloud-off'} size={14} /> <span class="wide">{online ? 'Going up' : 'On this device'}</span></span>{/if}
     <button class="btn ghost" class:on={open} aria-expanded={open} disabled={!!rec} onclick={() => ((open = !open), open && void input.refresh())}><Icon name="sliders" size={16} /> <span class="wide">Pedals and input</span></button>
     <button class="btn ghost icon" aria-label="Leave" title="Leave (Esc). It’s all saved" onclick={leave}><Icon name="x" size={18} /></button>

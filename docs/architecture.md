@@ -134,8 +134,7 @@ make test   # go vet/test, vitest, svelte-check
   TypeScript over those facts and has tests: `stage.ts` (the stage, `missing()` with a code and
   the stage each thing holds back), `goal.ts` (goals, pace, what could be cut), `cohesion.ts` (the
   map's rules, on the setlist builder's `transition`) and `template.ts` (`setupOf`,
-  `applyTemplate`, which changes a structure in place inside one `doc.edit`). A session planner can
-  start from `missing()`.
+  `applyTemplate`, which changes a structure in place inside one `doc.edit`).
 - **When a take was made** (migration 24): `draft_takes.recorded_at` and `draft_clips.recorded_at`
   are when it was played, by the device (`recorded_at`, with `sent_at`: what its clock shows now).
   `deviceTime` in `takes.go`: a clock more than 10 minutes off is corrected by as much, the future
@@ -156,7 +155,38 @@ make test   # go vet/test, vitest, svelte-check
 - **Recording the parts** (`components/write/studio/Tracking.svelte`): a face on the recorder, not another one.
   `studio/tracking.ts` is what's next, what a press does and which pass a mark means;
   `studio/pedals.ts` is the pedals, on `pedalAction` from stage mode. What needs a take comes from
-  `songFacts`. A planner can open it with `/write/{id}?tracking=1`.
+  `songFacts`. `/write/{id}?tracking=1&part={track}` opens it on a part.
+- **Working sessions** (migration 25, `work.go`): `work_sessions` and `work_steps` (what was worked
+  on, seconds at it, how many of it got finished) and `self_notes` (one a song and person, the
+  newest wins, an empty one is a tombstone). They're outside the draft's structure and belong to one
+  person. `GET /api/work`, `PUT /api/work/sessions/{uid}` (whole, once it's over; the uid is made on
+  the device, so sending it again is safe) and `PUT /api/work/notes/{song}`.
+- `web/src/lib/write/session/` is the browser's side. `choose.ts` is pure and decides: `steps()`
+  turns a song's `songMissing()` into what can be done next, rules add or take points, the most
+  wins, and `points` on a suggestion names them. After a song's been listed, its other steps lose 12.
+
+  | Rule | Points |
+  | --- | --- |
+  | Stages behind it, from idea to mixed (0 to 4) | 6 each, up to double as the deadline nears |
+  | Only one part missing / every part recorded / only to say it's done | +12 / +10 / +16 |
+  | On an album: with a deadline, starting soon, without a deadline | +20, +15, +10 |
+  | Loud session: needs noise / a part plugged straight in | +24 / +16 |
+  | Recording, writing, chords before words | +12, +8, +4 |
+  | The vocal waits for words / last section missing them | +14 / +6 |
+  | Fits the time / longer than the time | +6 to 8 / up to -30 |
+  | Half done last time / has a note to self | +16 / +6 |
+  | Before the start date: a take, a mix, writing | -100, -30, +10 |
+  | Starting a song the goal needs | +12 falling to -12; -80 in the last four days; -20 if enough are begun |
+  | The goal can do without it (second half) / the goal is met | -25 / -15 |
+  | Sessions running on it, after the first (after the third if something got finished) | -10 each, up to -40 |
+  | Turned down with *Something else* in the last 36 hours | -30 |
+
+  `pace.ts` is the time a step takes (`from: 'guess'` or `'you'`), `done.ts` what changed between two
+  `SongFacts`, `clock.ts` when a session is over. `session.svelte.ts` is the running session, all of
+  it in `localStorage` (`tbn-session-{user}`) so a reload picks it up; the draft editor reports its
+  facts with `saw()`. `/write/{id}?go=words|chords|sections|arrange|tracks|mix|listen|practise|decide`
+  lands in the editor at that place. A new kind of step (a rough mix, say) needs a `StepKind`, a
+  guess in `pace.ts`, a line in `steps()` and a place to land.
 - Extending it: Bump `v` and migrate in `migrate` (Go) and `migrateStructure` (TS) when a change
   isn't additive.
 - The jam is pure planning (`lib/write/jam/plan.ts`, `grooves.ts`: events on a 12-ticks-a-beat

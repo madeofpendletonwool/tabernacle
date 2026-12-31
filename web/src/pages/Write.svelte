@@ -11,6 +11,7 @@
   import AlbumSheet from '../components/write/album/AlbumSheet.svelte';
   import { albums } from '../lib/write/album/albums.svelte';
   import { songStage, stageLabel, STAGES, type RealStage } from '../lib/write/album/stage';
+  import SessionButton from '../components/write/session/SessionButton.svelte';
   import RhymeLookup from '../components/write/RhymeLookup.svelte';
   import { personName, write, type DraftInput } from '../lib/api';
   import { router } from '../lib/router.svelte';
@@ -48,6 +49,21 @@
     else void openListen(i);
   }
   load();
+  // (Asked for from this very page, by a session.)
+  $effect(() => {
+    const q = router.query;
+    if (!q.has('draft') && !q.has('listen')) return;
+    asked = { draft: Number(q.get('draft')), listen: Number(q.get('listen')) };
+    untrack(fromNoodle);
+  });
+
+  // From a session, to start something new: the card, ready.
+  $effect(() => {
+    if (!router.query.has('new')) return;
+    router.go('/write', true);
+    setTimeout(() => newCard?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 300);
+  });
+  let newCard = $state<HTMLElement>();
 
   // ---- albums ----
   let making = $state(false);
@@ -293,7 +309,10 @@
       <h1>Write</h1>
       <p class="muted sub">Your notebook. Ideas and drafts stay private until you share them.</p>
     </div>
-    <a class="btn noodle" href="/write/noodle" title="Listens while you play, and keeps the good bits"><Icon name="mic" size={15} /> Noodle</a>
+    <div class="go">
+      <SessionButton />
+      <a class="btn noodle" href="/write/noodle" title="Listens while you play, and keeps the good bits"><Icon name="mic" size={15} /> Noodle</a>
+    </div>
     {#if nb}
       <span class="usage" title="Recordings">{formatBytes(nb.usage.bytes)} of {formatBytes(nb.usage.quota)} recordings</span>
     {/if}
@@ -315,7 +334,7 @@
     </section>
   {/if}
 
-  <section class="new" aria-label="New idea">
+  <section class="new" aria-label="New idea" bind:this={newCard}>
     <div class="new-head">
       <h2>New idea</h2>
       <div class="modes" role="tablist">
@@ -492,7 +511,9 @@
   .sub {
     margin: 0;
   }
-  .noodle {
+  .go {
+    display: flex;
+    gap: 8px;
     margin: 0 4px -6px auto;
   }
   .noodle :global(svg) {
@@ -869,7 +890,7 @@
       flex-direction: column;
       align-items: flex-start;
     }
-    .noodle {
+    .go {
       margin: 0;
     }
   }

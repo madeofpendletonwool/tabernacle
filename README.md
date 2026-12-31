@@ -27,6 +27,7 @@ Chords, tabs, setlists, bands, and a songwriting studio, in one small server.</p
 
 - **A notebook** for ideas, with a chord helper, rhymes and syllable counts, and a backing band to jam with.
 - **Noodle**: it listens while you play and shows you the ideas you kept coming back to.
+- **"I have 25 minutes"**: say how long you have and it picks the one thing to work on, and opens it.
 - **Play a riff, get the tab**: recordings become notes, chords and tab, in your browser.
 - **An arranger, a tab editor and an 8-track recorder**, with takes, comping, a mixer, amps and
   effects. Export MIDI, Guitar Pro, MusicXML, stems, WAV and MP3.

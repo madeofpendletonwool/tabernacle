@@ -57,12 +57,17 @@ export function songFacts(st: DraftStructure, takes: Record<string, TakeTimes> =
       regions++;
       heard.add(r.takes[r.pick].take);
     }
-    f.tracks.push({ name: t.name, kind: t.kind, regions, ...(t.unused && !regions ? { unused: true } : {}) });
+    f.tracks.push({ id: t.id, name: t.name, kind: t.kind, regions, ...(t.unused && !regions ? { unused: true } : {}), ...(t.fx?.amp?.on ? { direct: true } : {}) });
   }
   const times = [...heard].map((u) => takes[u]).filter(Boolean);
   f.takes = times.map((t) => t.made).sort();
   f.last = times.reduce((m, t) => (t.came > m ? t.came : m), '');
   return f;
+}
+
+/** The first section without words (or chords), and that should have some: where to go to write them. */
+export function sectionWithout(st: DraftStructure, what: 'words' | 'chords'): string | null {
+  return st.sections.find((s) => !s.of && songFacts({ ...st, sections: [s], arrangement: undefined, tracks: [] })[`no_${what}`].length)?.id ?? null;
 }
 
 export const factsOfDraft = (d: Pick<Draft, 'takes' | 'mix'>, st: DraftStructure): SongFacts =>

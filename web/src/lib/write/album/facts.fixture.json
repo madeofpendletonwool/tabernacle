@@ -358,16 +358,19 @@
    "energy": 4,
    "tracks": [
     {
+     "id": "t1",
      "name": "Lead",
      "kind": "vocal",
      "regions": 1
     },
     {
+     "id": "t2",
      "name": "",
      "kind": "bass",
      "regions": 0
     },
     {
+     "id": "t3",
      "name": "",
      "kind": "electric",
      "regions": 3
@@ -533,7 +536,19 @@
      "vol": 1,
      "pan": 0,
      "regions": [],
-     "unused": true
+     "unused": true,
+     "fx": {
+      "amp": {
+       "on": true,
+       "model": "bass",
+       "drive": 0.2,
+       "bass": 0.5,
+       "mid": 0.5,
+       "treble": 0.5,
+       "level": 0.7,
+       "cab": true
+      }
+     }
     },
     {
      "id": "t3",
@@ -585,7 +600,19 @@
        "pick": 0
       }
      ],
-     "unused": true
+     "unused": true,
+     "fx": {
+      "amp": {
+       "on": false,
+       "model": "bass",
+       "drive": 0.2,
+       "bass": 0.5,
+       "mid": 0.5,
+       "treble": 0.5,
+       "level": 0.7,
+       "cab": true
+      }
+     }
     },
     {
      "id": "t4",
@@ -624,22 +651,27 @@
    "energy": 4,
    "tracks": [
     {
+     "id": "t1",
      "name": "Lead",
      "kind": "vocal",
      "regions": 1
     },
     {
+     "id": "t2",
      "name": "",
      "kind": "bass",
      "regions": 0,
-     "unused": true
+     "unused": true,
+     "direct": true
     },
     {
+     "id": "t3",
      "name": "",
      "kind": "electric",
      "regions": 3
     },
     {
+     "id": "t4",
      "name": "Backing",
      "kind": "vocal",
      "regions": 0,

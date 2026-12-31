@@ -53,6 +53,8 @@ type libraryManifest struct {
 	// Added after version 1 of the format; absent in older files.
 	Albums    []libAlbum      `json:"albums,omitempty"`
 	Templates []SoundTemplate `json:"templates,omitempty"`
+	Sessions  []libWork       `json:"sessions,omitempty"`
+	SelfNotes []libSelfNote   `json:"notes_to_self,omitempty"`
 }
 
 type libraryUser struct {
@@ -339,7 +341,7 @@ func (s *Store) ExportLibrary(user int64) (libraryManifest, map[string]string, e
 		}
 		m.Setlists = append(m.Setlists, l.libSetlist)
 	}
-	if err := s.exportAlbums(user, &m, func(id int64) (string, error) {
+	ref := func(id int64) (string, error) {
 		var x libSharedSong
 		var owner int64
 		if err := s.db.QueryRow(`SELECT s.owner_id, o.username, s.title, s.artist, s.type, s.ug_id, s.source_url
@@ -351,7 +353,11 @@ func (s *Store) ExportLibrary(user int64) (libraryManifest, map[string]string, e
 			return "s" + strconv.FormatInt(id, 10), nil
 		}
 		return addShared(id, x).Ref, nil
-	}); err != nil {
+	}
+	if err := s.exportAlbums(user, &m, ref); err != nil {
+		return m, nil, err
+	}
+	if err := s.exportWork(user, &m, ref); err != nil {
 		return m, nil, err
 	}
 	for _, id := range sharedOrder {
@@ -448,8 +454,9 @@ originals/      Guitar Pro, MusicXML and alphaTex songs: the original files.
 manifest.json   Every song's details (title, artist, key, capo, tuning, where
                 it came from), your own settings for it (transpose, capo,
                 diagrams, scroll speed, notes, favorite), your setlists,
-                albums and sound templates, and your settings on songs
-                other people shared with you.
+                albums and sound templates, your writing sessions and notes
+                to yourself, and your settings on songs other people shared
+                with you.
 
 To put it back: in Tabernacle, open the account menu and choose
 "Restore from export". Songs you already have aren't duplicated; a song is
@@ -1070,12 +1077,16 @@ func (s *Store) ImportLibraryFiles(user int64, m libraryManifest, files map[stri
 			pos++
 		}
 	}
-	if err := s.importAlbums(tx, user, &m, &res, func(ref string) int64 {
+	find := func(ref string) int64 {
 		if id, ok := refs[ref]; ok {
 			return id
 		}
 		return shared[ref]
-	}); err != nil {
+	}
+	if err := s.importAlbums(tx, user, &m, &res, find); err != nil {
+		return res, err
+	}
+	if err := s.importWork(tx, user, &m, &res, find); err != nil {
 		return res, err
 	}
 	return res, tx.Commit()

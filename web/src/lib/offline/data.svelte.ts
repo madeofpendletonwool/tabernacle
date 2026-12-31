@@ -33,6 +33,7 @@ import {
 import { auth, forgetUser, rememberUser, PENDING_LOGOUT, type User } from '../auth.svelte';
 import { dbName, deleteIDB, openIDB, type KV } from './kv';
 import { flushDrafts, forgetDrafts, pendingDrafts, pendingTakes } from '../write/drafts.svelte';
+import { session } from '../write/session/session.svelte';
 import { groupVersions, otherVersions, type Artist, type ArtistDetail } from '../artists';
 import { homeFromSaved, refreshSaved } from '../home';
 import {
@@ -950,6 +951,8 @@ export async function signOut(): Promise<boolean> {
     )
   )
     return false;
+  const sessions = await session.beforeLeaving();
+  if (sessions && !confirm("Your last writing session or a note to yourself hasn't been sent yet and will be lost. Sign out anyway?")) return false;
   try {
     await api.logout();
   } catch (e) {
@@ -964,6 +967,7 @@ export async function signOut(): Promise<boolean> {
   Object.assign(net, { sessionExpired: false, pending: 0, notices: [], lastSync: 0, saved: 0, hasCopy: false, progress: null });
   await deleteIDB(dbName(uid));
   await forgetDrafts(uid);
+  session.forget(uid);
   if (typeof caches !== 'undefined') {
     await caches.delete(ARTIST_IMAGES).catch(() => {});
     await caches.delete(scoresCache(uid)).catch(() => {});
